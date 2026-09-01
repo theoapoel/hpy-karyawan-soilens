@@ -1,0 +1,355 @@
+{
+  "info": {
+    "name": "HPY Karyawan - ERP HPY API",
+    "description": "Kumpulan permintaan yang dipakai oleh portal HPY Karyawan untuk berkomunikasi dengan ERP HPY. Jalankan permintaan Login terlebih dahulu agar sesi tersimpan pada cookie, atau isi api_key dan api_secret untuk memakai kunci API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "erp_url", "value": "https://erp.perusahaan.co.id" },
+    { "key": "employee_id", "value": "HR-EMP-00001" }
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "key", "value": "Authorization" },
+      { "key": "value", "value": "token {{api_key}}:{{api_secret}}" },
+      { "key": "in", "value": "header" }
+    ]
+  },
+  "item": [
+    {
+      "name": "1. Autentikasi",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login berhasil', () => pm.response.to.have.status(200));",
+                  "const sid = pm.cookies.get('sid');",
+                  "if (sid) { pm.collectionVariables.set('sid', sid); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usr\": \"{{erp_user}}\",\n  \"pwd\": \"{{erp_password}}\"\n}"
+            },
+            "url": { "raw": "{{erp_url}}/api/method/login", "host": ["{{erp_url}}"], "path": ["api", "method", "login"] },
+            "description": "Dipakai oleh ErpClient::login(). Mengembalikan cookie sesi (sid) yang disimpan pada session Laravel."
+          }
+        },
+        {
+          "name": "Pengguna aktif",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{erp_url}}/api/method/frappe.auth.get_logged_user",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "method", "frappe.auth.get_logged_user"]
+            },
+            "description": "Dipakai untuk memeriksa apakah sesi masih berlaku (ErpClient::penggunaAktif())."
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{erp_url}}/api/method/logout", "host": ["{{erp_url}}"], "path": ["api", "method", "logout"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Karyawan",
+      "item": [
+        {
+          "name": "Daftar karyawan aktif",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{erp_url}}/api/resource/Employee?filters=[[\"status\",\"=\",\"Active\"]]&fields=[\"name\",\"employee_name\",\"user_id\",\"department\",\"designation\",\"date_of_joining\",\"status\"]&limit_page_length=15&order_by=employee_name asc",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "resource", "Employee"],
+              "query": [
+                { "key": "filters", "value": "[[\"status\",\"=\",\"Active\"]]" },
+                { "key": "fields", "value": "[\"name\",\"employee_name\",\"user_id\",\"department\",\"designation\",\"date_of_joining\",\"status\"]" },
+                { "key": "limit_page_length", "value": "15" },
+                { "key": "order_by", "value": "employee_name asc" }
+              ]
+            },
+            "description": "Setara EmployeeService::daftar()."
+          }
+        },
+        {
+          "name": "Jumlah karyawan aktif",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{erp_url}}/api/resource/Employee?filters=[[\"status\",\"=\",\"Active\"]]&fields=[\"count(name) as jumlah\"]&limit_page_length=0",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "resource", "Employee"],
+              "query": [
+                { "key": "filters", "value": "[[\"status\",\"=\",\"Active\"]]" },
+                { "key": "fields", "value": "[\"count(name) as jumlah\"]" },
+                { "key": "limit_page_length", "value": "0" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Detail karyawan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{erp_url}}/api/resource/Employee/{{employee_id}}",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "resource", "Employee", "{{employee_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Karyawan berdasarkan akun pengguna",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{erp_url}}/api/resource/Employee?filters=[[\"user_id\",\"=\",\"{{erp_user}}\"]]&fields=[\"name\",\"employee_name\",\"company\",\"department\",\"designation\",\"image\"]",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "resource", "Employee"],
+              "query": [
+                { "key": "filters", "value": "[[\"user_id\",\"=\",\"{{erp_user}}\"]]" },
+                { "key": "fields", "value": "[\"name\",\"employee_name\",\"company\",\"department\",\"designation\",\"image\"]" }
+              ]
+            },
+            "description": "Dipakai saat masuk untuk menautkan akun portal dengan data karyawan."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Absensi (Employee Checkin)",
+      "item": [
+        {
+          "name": "Catat absen masuk",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employee\": \"{{employee_id}}\",\n  \"log_type\": \"IN\",\n  \"time\": \"2026-08-13 08:00:00\",\n  \"device_id\": \"WEB -6.898023,107.640249\",\n  \"geo_latitude\": -6.898023,\n  \"geo_longitude\": 107.640249\n}"
+            },
+            "url": {
+              "raw": "{{erp_url}}/api/resource/Employee Checkin",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "resource", "Employee Checkin"]
+            },
+            "description": "Setara CheckinService::catat(). Gunakan log_type OUT untuk absen pulang."
+          }
+        },
+        {
+          "name": "Riwayat absensi minggu ini",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{erp_url}}/api/resource/Employee Checkin?filters=[[\"employee\",\"=\",\"{{employee_id}}\"],[\"time\",\"between\",[\"2026-08-10 00:00:00\",\"2026-08-16 23:59:59\"]]]&fields=[\"name\",\"log_type\",\"time\",\"device_id\"]&order_by=time desc",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "resource", "Employee Checkin"],
+              "query": [
+                { "key": "filters", "value": "[[\"employee\",\"=\",\"{{employee_id}}\"],[\"time\",\"between\",[\"2026-08-10 00:00:00\",\"2026-08-16 23:59:59\"]]]" },
+                { "key": "fields", "value": "[\"name\",\"log_type\",\"time\",\"device_id\"]" },
+                { "key": "order_by", "value": "time desc" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Kehadiran (Attendance)",
+      "item": [
+        {
+          "name": "Kehadiran satu bulan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{erp_url}}/api/resource/Attendance?filters=[[\"attendance_date\",\"between\",[\"2026-08-01\",\"2026-08-31\"]]]&fields=[\"name\",\"employee\",\"employee_name\",\"attendance_date\",\"status\",\"working_hours\",\"in_time\",\"out_time\",\"late_entry\",\"early_exit\"]&limit_page_length=500&order_by=attendance_date asc",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "resource", "Attendance"],
+              "query": [
+                { "key": "filters", "value": "[[\"attendance_date\",\"between\",[\"2026-08-01\",\"2026-08-31\"]]]" },
+                { "key": "fields", "value": "[\"name\",\"employee\",\"employee_name\",\"attendance_date\",\"status\",\"working_hours\",\"in_time\",\"out_time\",\"late_entry\",\"early_exit\"]" },
+                { "key": "limit_page_length", "value": "500" },
+                { "key": "order_by", "value": "attendance_date asc" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Cuti (Leave Application)",
+      "item": [
+        {
+          "name": "Daftar pengajuan cuti",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{erp_url}}/api/resource/Leave Application?fields=[\"name\",\"employee\",\"employee_name\",\"leave_type\",\"from_date\",\"to_date\",\"total_leave_days\",\"status\",\"description\",\"half_day\",\"posting_date\"]&limit_page_length=15&order_by=posting_date desc",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "resource", "Leave Application"],
+              "query": [
+                { "key": "fields", "value": "[\"name\",\"employee\",\"employee_name\",\"leave_type\",\"from_date\",\"to_date\",\"total_leave_days\",\"status\",\"description\",\"half_day\",\"posting_date\"]" },
+                { "key": "limit_page_length", "value": "15" },
+                { "key": "order_by", "value": "posting_date desc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ajukan cuti",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employee\": \"{{employee_id}}\",\n  \"leave_type\": \"Casual Leave\",\n  \"from_date\": \"2026-09-01\",\n  \"to_date\": \"2026-09-02\",\n  \"half_day\": 0,\n  \"description\": \"Keperluan keluarga\",\n  \"posting_date\": \"2026-08-13\",\n  \"status\": \"Open\"\n}"
+            },
+            "url": {
+              "raw": "{{erp_url}}/api/resource/Leave Application",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "resource", "Leave Application"]
+            }
+          }
+        },
+        {
+          "name": "Setujui / tolak pengajuan",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"Approved\"\n}" },
+            "url": {
+              "raw": "{{erp_url}}/api/resource/Leave Application/HR-LAP-2026-00001",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "resource", "Leave Application", "HR-LAP-2026-00001"]
+            },
+            "description": "Gunakan status Rejected untuk menolak, atau Cancelled untuk membatalkan."
+          }
+        },
+        {
+          "name": "Jenis cuti",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{erp_url}}/api/resource/Leave Type?fields=[\"name\",\"is_lwp\"]&limit_page_length=100",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "resource", "Leave Type"],
+              "query": [
+                { "key": "fields", "value": "[\"name\",\"is_lwp\"]" },
+                { "key": "limit_page_length", "value": "100" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Saldo cuti",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{erp_url}}/api/method/erpnext.hr.doctype.leave_application.leave_application.get_leave_balance_on?employee={{employee_id}}&date=2026-08-13&leave_type=Casual Leave",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "method", "erpnext.hr.doctype.leave_application.leave_application.get_leave_balance_on"],
+              "query": [
+                { "key": "employee", "value": "{{employee_id}}" },
+                { "key": "date", "value": "2026-08-13" },
+                { "key": "leave_type", "value": "Casual Leave" }
+              ]
+            },
+            "description": "Jalur metode berbeda antar versi server; portal mencoba beberapa jalur secara berurutan (lihat config/erp.php)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Slip Gaji",
+      "item": [
+        {
+          "name": "Daftar slip gaji",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{erp_url}}/api/resource/Salary Slip?filters=[[\"employee\",\"=\",\"{{employee_id}}\"]]&fields=[\"name\",\"start_date\",\"end_date\",\"gross_pay\",\"total_deduction\",\"net_pay\",\"status\"]&order_by=start_date desc",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "resource", "Salary Slip"],
+              "query": [
+                { "key": "filters", "value": "[[\"employee\",\"=\",\"{{employee_id}}\"]]" },
+                { "key": "fields", "value": "[\"name\",\"start_date\",\"end_date\",\"gross_pay\",\"total_deduction\",\"net_pay\",\"status\"]" },
+                { "key": "order_by", "value": "start_date desc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Unduh slip gaji (PDF)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{erp_url}}/api/method/frappe.utils.print_format.download_pdf?doctype=Salary Slip&name=SAL-SLIP-00001&format=Salary Slip Standard&no_letterhead=0",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "method", "frappe.utils.print_format.download_pdf"],
+              "query": [
+                { "key": "doctype", "value": "Salary Slip" },
+                { "key": "name", "value": "SAL-SLIP-00001" },
+                { "key": "format", "value": "Salary Slip Standard" },
+                { "key": "no_letterhead", "value": "0" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Hari Libur",
+      "item": [
+        {
+          "name": "Hari libur satu tahun",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{erp_url}}/api/resource/Holiday List?filters=[[\"from_date\",\"between\",[\"2026-01-01\",\"2026-12-31\"]]]&fields=[\"name\",\"holiday_list_name\",\"from_date\",\"to_date\",\"total_holidays\"]&limit_page_length=200&order_by=from_date asc",
+              "host": ["{{erp_url}}"],
+              "path": ["api", "resource", "Holiday List"],
+              "query": [
+                { "key": "filters", "value": "[[\"from_date\",\"between\",[\"2026-01-01\",\"2026-12-31\"]]]" },
+                { "key": "fields", "value": "[\"name\",\"holiday_list_name\",\"from_date\",\"to_date\",\"total_holidays\"]" },
+                { "key": "limit_page_length", "value": "200" },
+                { "key": "order_by", "value": "from_date asc" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

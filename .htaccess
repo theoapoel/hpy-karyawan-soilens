@@ -1,0 +1,20 @@
+# Pengalihan ke folder public + proteksi berkas sensitif.
+# Berlaku saat aplikasi diakses dari sub-direktori htdocs (XAMPP).
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /hpy_employee/
+
+    # Jangan proses ulang permintaan yang sudah menunjuk ke folder public
+    # Alihkan akses folder induk ke folder public (redirect, bukan rewrite internal,
+    # agar Laravel membaca base path yang benar).
+    RewriteCond %{REQUEST_URI} !/public/
+    RewriteRule ^(.*)$ public/$1 [R=302,L]
+</IfModule>
+
+# Blokir akses langsung ke berkas konfigurasi & log
+<FilesMatch "^(\.env.*|composer\.(json|lock)|package(-lock)?\.json|artisan|.*\.log)$">
+    Require all denied
+</FilesMatch>
+
+Options -Indexes
