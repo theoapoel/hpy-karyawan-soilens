@@ -16,6 +16,9 @@ Dikembangkan oleh **HPY Solution** — [hpysolution.com](https://hpysolution.com
 | **Karyawan** | Daftar karyawan dengan pencarian, penyaring status/departemen/jabatan, halaman detail lengkap |
 | **Absensi Saya** | Absen masuk dan pulang dengan titik lokasi GPS, riwayat hari ini dan minggu berjalan |
 | **Kehadiran** | Kalender bulanan berwarna, rekap per status, rincian per tanggal, penyaring karyawan (khusus HR) |
+| **Laporan Kehadiran** | Matriks karyawan × tanggal (pengganti *Monthly Attendance Sheet*): tingkat kehadiran dan pembanding bulan lalu, grafik harian, penanda terlambat/pulang awal, tampilan ringkasan yang bisa diurutkan, rincian per karyawan, ekspor Excel 3 lembar, dan cetak/PDF. Pengaturan di `config/laporan_kehadiran.php` |
+| **Ulang Tahun** | Pengganti *Employee Birthday*: daftar per tanggal dengan usia dan hitung mundur, ikhtisar 12 bulan, penyaring departemen, daftar karyawan tanpa tanggal lahir, ekspor Excel dan cetak. Usia dan unduhan hanya untuk HR |
+| **Kerja di Hari Libur** | Pengganti *Employees Working on a Holiday*: rentang tanggal bebas dengan preset, hari libur dicek per karyawan (Holiday List karyawan → bawaan perusahaan → akhir pekan konfigurasi), tampilan rincian / per karyawan / per tanggal, ekspor Excel dan cetak |
 | **Cuti** | Saldo cuti, formulir pengajuan, pembatalan, serta persetujuan/penolakan oleh Manajer HR |
 | **Slip Gaji** | Riwayat slip gaji, rincian pendapatan dan potongan, unduh berkas PDF |
 | **Hari Libur** | Daftar hari libur perusahaan per tahun |
@@ -184,6 +187,57 @@ docs/postman/                           Koleksi Postman untuk menguji API
 2. Sesi hasil login disimpan pada session Laravel (tidak pernah menyimpan kata sandi).
 3. Data pengguna, peran, dan karyawan terkait disalin ke tabel `users`.
 4. Setiap permintaan berikutnya memeriksa keabsahan sesi, dengan cache 5 menit.
+
+---
+
+## Tampilan: Tema & Motion
+
+Gaya tampilan mengikuti **HPYERP** (palet Google: Blue 600, Green 700, Orange 700, Red 600, netral abu) dengan
+dukungan tema terang/gelap dan animasi berbasis [Motion](https://motion.dev).
+
+### Token warna
+
+Warna didefinisikan sekali sebagai variabel CSS di `resources/css/app.css` (triplet RGB pada `:root` dan `html.dark`),
+lalu dipetakan ke utilitas Tailwind di `tailwind.config.js`. Gunakan token, bukan warna mentah:
+
+| Kebutuhan | Kelas |
+|---|---|
+| Latar halaman / kartu / input | `bg-ink`, `bg-surface`, `bg-surface-2` |
+| Garis tepi | `border-edge`, `border-edge-2`, `divide-edge`, `ring-edge` |
+| Teks judul / isi / redup | `text-bright`, `text-body`, `text-dim` |
+| Aksen | `primary`, `success`, `warning` (ikon/isian), `warning-ink` (teks kecil), `danger` |
+| Hover halus | `bg-hover` |
+
+Komponen siap pakai: `.card` (+ `.card-glow`), `.pill-*` lewat `<x-badge>`, `.notice-*` untuk pemberitahuan,
+`.btn-primary` / `.btn-ghost` / `.btn-danger` (+ `.btn-sm`), `.form-input` / `.form-select` / `.form-check` / `.form-file`,
+`.num` untuk angka tabular, dan `.side-link` untuk navigasi.
+
+### Tema gelap
+
+Preferensi disimpan di `localStorage` dengan kunci `hpy-karyawan-theme`; bila belum ada, mengikuti `prefers-color-scheme`.
+Kelas `dark` dipasang pada `<html>` oleh skrip inline di `partials/head.blade.php` sebelum CSS dimuat agar tidak berkedip.
+Toggle tersedia lewat `$store.theme.toggle()` (Alpine). Grafik Chart.js membaca warna dari `window.hpyChartColors()`
+dan menyegarkan diri saat event `theme-changed` dipancarkan.
+
+### Motion
+
+`resources/js/motion.js` membungkus paket `motion` menjadi preset yang bisa dipakai langsung dari Blade:
+
+```html
+{{-- Mengikuti x-show: animasi masuk & keluar --}}
+<div x-show="open" x-motion="dropdown">…</div>
+
+{{-- Tanpa x-show: animasi saat elemen muncul (mis. dirender Livewire) --}}
+<div x-motion="modal" role="dialog">…</div>
+
+{{-- Saat halaman dimuat --}}
+<main class="m-page">…</main>
+<div class="m-stagger grid …">…kartu-kartu…</div>
+```
+
+Preset yang tersedia: `fade`, `scrim`, `dropdown`, `modal`, `reveal`, `toast`. Semua hanya memakai transform/opacity,
+animasi keluar lebih cepat dari masuk, dan otomatis dilewati bila pengguna mengaktifkan *prefers-reduced-motion*.
+Dari JS biasa: `window.hpyMotion.enter(el, 'toast')` / `window.hpyMotion.leave(el, 'toast')`.
 
 ---
 

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Auth\ErpUserProvider;
 use App\Livewire\HR\AttendanceCalendar;
+use App\Livewire\HR\AttendanceReport;
 use App\Livewire\HR\CheckinWidget;
 use App\Livewire\HR\DashboardGrafik;
 use App\Livewire\HR\DashboardRingkasan;
@@ -52,6 +53,9 @@ class AppServiceProvider extends ServiceProvider
         Livewire::component('hr.employee-form', EmployeeForm::class);
         Livewire::component('hr.checkin-widget', CheckinWidget::class);
         Livewire::component('hr.attendance-calendar', AttendanceCalendar::class);
+        Livewire::component('hr.attendance-report', AttendanceReport::class);
+        Livewire::component('hr.birthday-report', \App\Livewire\HR\BirthdayReport::class);
+        Livewire::component('hr.holiday-work-report', \App\Livewire\HR\HolidayWorkReport::class);
         Livewire::component('hr.leave-form', LeaveForm::class);
         Livewire::component('hr.leave-approval-table', LeaveApprovalTable::class);
     }

@@ -5,9 +5,12 @@ use App\Http\Controllers\HR\AttendanceController;
 use App\Http\Controllers\HR\CheckinController;
 use App\Http\Controllers\HR\EmployeeController;
 use App\Http\Controllers\HR\HolidayController;
+use App\Http\Controllers\HR\KerjaHariLiburController;
+use App\Http\Controllers\HR\LeaveAllocationController;
 use App\Http\Controllers\HR\LeaveController;
 use App\Http\Controllers\HR\ModulErpController;
 use App\Http\Controllers\HR\SalarySlipController;
+use App\Http\Controllers\HR\UlangTahunController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -48,11 +51,26 @@ Route::middleware(['auth', 'erp.session'])->group(function () {
     // Rekap kehadiran
     Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
 
+    // Laporan kehadiran bulanan (matriks karyawan × tanggal) + unduhan Excel
+    Route::get('/attendance/laporan', [AttendanceController::class, 'laporan'])->name('laporan-kehadiran.index');
+    Route::get('/attendance/laporan/excel', [AttendanceController::class, 'unduhExcel'])->name('laporan-kehadiran.excel');
+
+    // Laporan ulang tahun karyawan + unduhan Excel (khusus HR)
+    Route::get('/ulang-tahun', [UlangTahunController::class, 'index'])->name('laporan-ulang-tahun.index');
+    Route::get('/ulang-tahun/excel', [UlangTahunController::class, 'unduhExcel'])->name('laporan-ulang-tahun.excel');
+
+    // Laporan kerja di hari libur + unduhan Excel
+    Route::get('/kerja-libur', [KerjaHariLiburController::class, 'index'])->name('laporan-kerja-libur.index');
+    Route::get('/kerja-libur/excel', [KerjaHariLiburController::class, 'unduhExcel'])->name('laporan-kerja-libur.excel');
+
     // Import data mesin absensi (khusus HR; komponen Livewire menolak peran lain)
     Route::view('/import-absensi', 'hr.import-absensi.index')->name('import-absensi.index');
 
     // Cuti
     Route::get('/leave', [LeaveController::class, 'index'])->name('leave.index');
+
+    // Alokasi (jatah) cuti dari ERP
+    Route::get('/leave-allocation', [LeaveAllocationController::class, 'index'])->name('leave-allocation.index');
 
     // Slip gaji
     Route::get('/salary-slip', [SalarySlipController::class, 'index'])->name('salary-slip.index');
