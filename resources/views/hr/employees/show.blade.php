@@ -54,14 +54,14 @@
 
 @section('content')
     @if (session('success'))
-        <div class="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800 ring-1 ring-emerald-200">
+        <div class="mb-4 notice notice-green">
             {{ session('success') }}
         </div>
     @endif
 
     <div class="mb-4 flex items-center justify-between gap-2">
         <a href="{{ $profilSendiri ? route('dashboard') : route('employees.index') }}"
-           class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-primary">
+           class="inline-flex items-center gap-1 text-sm text-dim hover:text-primary">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" d="M15 18l-6-6 6-6"/>
             </svg>
@@ -84,16 +84,16 @@
             <div class="flex flex-col items-center text-center">
                 @if (! empty($karyawan['image']))
                     <img src="{{ rtrim(config('erp.url'), '/').$karyawan['image'] }}" alt="{{ $nama }}"
-                         class="h-28 w-28 rounded-full object-cover ring-4 ring-slate-100">
+                         class="h-28 w-28 rounded-full object-cover ring-4 ring-edge">
                 @else
                     <span class="flex h-28 w-28 items-center justify-center rounded-full bg-primary/10 text-3xl font-semibold text-primary">
                         {{ strtoupper(mb_substr($nama, 0, 2)) }}
                     </span>
                 @endif
 
-                <h2 class="mt-4 text-lg font-semibold text-dark">{{ $nama }}</h2>
-                <p class="text-sm text-slate-500">{{ $karyawan['designation'] ?? '—' }}</p>
-                <p class="mt-0.5 text-xs text-slate-400">{{ $karyawan['department'] ?? '—' }}</p>
+                <h2 class="mt-4 text-lg font-semibold text-bright">{{ $nama }}</h2>
+                <p class="text-sm text-dim">{{ $karyawan['designation'] ?? '—' }}</p>
+                <p class="mt-0.5 text-xs text-dim">{{ $karyawan['department'] ?? '—' }}</p>
 
                 <div class="mt-3">
                     <x-badge :color="($karyawan['status'] ?? '') === 'Active' ? 'success' : 'slate'">
@@ -102,7 +102,7 @@
                 </div>
 
                 @if (! empty($karyawan['user_id']))
-                    <p class="mt-4 break-all text-xs text-slate-400">{{ $karyawan['user_id'] }}</p>
+                    <p class="mt-4 break-all text-xs text-dim">{{ $karyawan['user_id'] }}</p>
                 @endif
             </div>
         </x-card>
@@ -113,8 +113,8 @@
                 <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                     @foreach ($pekerjaan as $label => $nilai)
                         <div>
-                            <dt class="text-xs uppercase tracking-wide text-slate-400">{{ $label }}</dt>
-                            <dd class="mt-0.5 text-sm text-dark">
+                            <dt class="text-xs uppercase tracking-wide text-dim">{{ $label }}</dt>
+                            <dd class="mt-0.5 text-sm text-bright">
                                 {{ $nilai
                                     ? (str_contains(strtolower($label), 'tanggal')
                                         ? \Illuminate\Support\Carbon::parse($nilai)->translatedFormat('d F Y')
@@ -130,10 +130,10 @@
                 <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                     @foreach ($penyetuju as $label => [$nilai, $keterangan])
                         <div>
-                            <dt class="text-xs uppercase tracking-wide text-slate-400">{{ $label }}</dt>
-                            <dd class="mt-0.5 text-sm text-dark">{{ $nilai ?: 'Belum ditentukan' }}</dd>
+                            <dt class="text-xs uppercase tracking-wide text-dim">{{ $label }}</dt>
+                            <dd class="mt-0.5 text-sm text-bright">{{ $nilai ?: 'Belum ditentukan' }}</dd>
                             @if ($nilai && $keterangan && $keterangan !== $nilai)
-                                <p class="break-all text-xs text-slate-400">{{ $keterangan }}</p>
+                                <p class="break-all text-xs text-dim">{{ $keterangan }}</p>
                             @endif
                         </div>
                     @endforeach
@@ -144,8 +144,8 @@
                 <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                     @foreach ($dataPribadi as $label => $nilai)
                         <div>
-                            <dt class="text-xs uppercase tracking-wide text-slate-400">{{ $label }}</dt>
-                            <dd class="mt-0.5 text-sm text-dark">
+                            <dt class="text-xs uppercase tracking-wide text-dim">{{ $label }}</dt>
+                            <dd class="mt-0.5 text-sm text-bright">
                                 {{ $nilai
                                     ? ($label === 'Tanggal Lahir'
                                         ? \Illuminate\Support\Carbon::parse($nilai)->translatedFormat('d F Y')
@@ -161,8 +161,8 @@
                 <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                     @foreach ($kontak as $label => $nilai)
                         <div class="{{ $label === 'Alamat' ? 'sm:col-span-2' : '' }}">
-                            <dt class="text-xs uppercase tracking-wide text-slate-400">{{ $label }}</dt>
-                            <dd class="mt-0.5 break-words text-sm text-dark">{{ $nilai ?: '—' }}</dd>
+                            <dt class="text-xs uppercase tracking-wide text-dim">{{ $label }}</dt>
+                            <dd class="mt-0.5 break-words text-sm text-bright">{{ $nilai ?: '—' }}</dd>
                         </div>
                     @endforeach
                 </dl>

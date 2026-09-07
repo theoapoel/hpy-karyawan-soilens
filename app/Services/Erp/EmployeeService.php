@@ -179,19 +179,51 @@ class EmployeeService
         }
     }
 
-    protected function pilihan(string $doctype, string $kunci): array
+    /** Departemen yang benar-benar dipakai pada data karyawan (untuk penyaring). */
+    public function departemenTerpakai(): array
     {
-        return Cache::remember("erp:pilihan:{$kunci}", now()->addHour(), function () use ($doctype) {
-            try {
-                return collect($this->erp()->getResource($doctype, [], ['name'], 200, 0, 'name asc'))
-                    ->pluck('name')
-                    ->reject(fn ($n) => $n === 'All Departments')
-                    ->values()
-                    ->all();
-            } catch (ErpException $e) {
-                return [];
+        return $this->terpakai('department', 'departemen');
+    }
+
+    /** Jabatan yang benar-benar dipakai pada data karyawan (untuk penyaring). */
+    public function jabatanTerpakai(): array
+    {
+        return $this->terpakai('designation', 'jabatan');
+    }
+
+    /**
+     * Pilihan penyaring: nilai unik kolom pada dokumen Employee. Bila belum ada
+     * karyawan yang mengisinya, pakai master ERP (Department non-grup / Designation)
+     * supaya penyaring tetap tersedia. Kegagalan ERP tidak ikut di-cache.
+     */
+    protected function terpakai(string $kolom, string $kunci): array
+    {
+        $cache = "erp:terpakai:{$kunci}";
+
+        if (($ada = Cache::get($cache)) !== null) {
+            return $ada;
+        }
+
+        try {
+            $nilai = collect($this->erp()->getResource('Employee', [[$kolom, '!=', '']], [$kolom], 1000))
+                ->pluck($kolom)
+                ->filter()
+                ->unique();
+
+            if ($nilai->isEmpty()) {
+                $nilai = $kolom === 'department'
+                    ? collect($this->erp()->getResource('Department', [['is_group', '=', 0]], ['name'], 500))->pluck('name')
+                    : collect($this->erp()->getResource('Designation', [], ['name'], 500))->pluck('name');
             }
-        });
+
+            $hasil = $nilai->filter()->unique()->sort(SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
+        } catch (ErpException $e) {
+            return [];
+        }
+
+        Cache::put($cache, $hasil, now()->addHour());
+
+        return $hasil;
     }
 
     /** Terjemahkan penyaring antarmuka menjadi filter server. */

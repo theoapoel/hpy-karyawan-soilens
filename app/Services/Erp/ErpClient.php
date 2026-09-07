@@ -99,7 +99,9 @@ class ErpClient
 
         $this->pastikanSukses($response, $body, 'Login ke ERP HPY gagal.');
 
-        $sid = collect($jar->toArray())->firstWhere('Name', 'sid')['Value'] ?? null;
+        $cookies = collect($jar->toArray());
+        $sid = $cookies->firstWhere('Name', 'sid')['Value'] ?? null;
+        $userId = $cookies->firstWhere('Name', 'user_id')['Value'] ?? null;
 
         if (! $sid) {
             throw new ErpException('Server ERP HPY tidak mengirimkan sesi login yang valid.', $status);
@@ -109,6 +111,7 @@ class ErpClient
 
         return [
             'sid' => $sid,
+            'user_id' => $userId ? rawurldecode($userId) : null, // email akun ERP, walau masuk memakai username
             'full_name' => $body['full_name'] ?? null,
             'message' => $body['message'] ?? null,
         ];

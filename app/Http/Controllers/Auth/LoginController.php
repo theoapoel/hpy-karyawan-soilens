@@ -24,17 +24,16 @@ class LoginController extends Controller
     public function masuk(Request $request): RedirectResponse
     {
         $kredensial = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:140'],
             'password' => ['required', 'string'],
         ], [
-            'email.required' => 'Email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
+            'email.required' => 'Email atau username wajib diisi.',
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
         try {
             $pengguna = $this->auth->login(
-                $kredensial['email'],
+                trim($kredensial['email']),
                 $kredensial['password'],
                 $request->boolean('remember'),
             );

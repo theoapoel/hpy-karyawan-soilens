@@ -2,7 +2,7 @@
     <form wire:submit="simpan" class="space-y-4">
 
         @if ($galat)
-            <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">
+            <div class="notice notice-red">
                 {{ $galat }}
             </div>
         @endif
@@ -13,7 +13,7 @@
                 <div>
                     <label class="form-label" for="first_name">Nama Depan *</label>
                     <input id="first_name" type="text" wire:model="first_name" class="form-input" placeholder="Budi">
-                    @error('first_name') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                    @error('first_name') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label class="form-label" for="middle_name">Nama Tengah</label>
@@ -39,17 +39,17 @@
                             </option>
                         @endforeach
                     </select>
-                    @error('gender') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                    @error('gender') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
                     <label class="form-label" for="date_of_birth">Tanggal Lahir *</label>
                     <input id="date_of_birth" type="date" wire:model.live="date_of_birth" class="form-input">
                     @error('date_of_birth')
-                        <p class="mt-1 text-xs text-danger">{{ $message }}</p>
+                        <p class="form-error">{{ $message }}</p>
                     @else
                         @if ($this->usia !== null)
-                            <p class="mt-1 text-xs text-slate-400">Usia {{ $this->usia }} tahun</p>
+                            <p class="form-help">Usia {{ $this->usia }} tahun</p>
                         @endif
                     @enderror
                 </div>
@@ -88,13 +88,13 @@
                             <option value="{{ $item }}">{{ $item }}</option>
                         @endforeach
                     </select>
-                    @error('company') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                    @error('company') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
                     <label class="form-label" for="date_of_joining">Tanggal Bergabung *</label>
                     <input id="date_of_joining" type="date" wire:model="date_of_joining" class="form-input">
-                    @error('date_of_joining') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                    @error('date_of_joining') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
@@ -105,7 +105,7 @@
                         <option value="Suspended">Ditangguhkan</option>
                         <option value="Left">Keluar</option>
                     </select>
-                    @error('status') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                    @error('status') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
@@ -152,7 +152,7 @@
                             <option value="{{ $nomor }}">{{ $label }}</option>
                         @endforeach
                     </select>
-                    @error('reports_to') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                    @error('reports_to') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
@@ -163,7 +163,7 @@
                             <option value="{{ $email }}">{{ $nama }} ({{ $email }})</option>
                         @endforeach
                     </select>
-                    @error('leave_approver') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                    @error('leave_approver') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
@@ -174,7 +174,7 @@
                             <option value="{{ $email }}">{{ $nama }} ({{ $email }})</option>
                         @endforeach
                     </select>
-                    @error('expense_approver') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                    @error('expense_approver') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
@@ -185,12 +185,12 @@
                             <option value="{{ $email }}">{{ $nama }} ({{ $email }})</option>
                         @endforeach
                     </select>
-                    @error('shift_request_approver') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                    @error('shift_request_approver') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
             </div>
 
             @if (empty($pilihan['penyetuju']))
-                <p class="mt-3 text-xs text-slate-400">
+                <p class="mt-3 text-xs text-dim">
                     Daftar akun pengguna tidak dapat dimuat dari ERP HPY, sehingga penyetuju belum dapat dipilih.
                 </p>
             @endif
@@ -203,34 +203,34 @@
                     <label class="form-label" for="user_id">Email Akun Portal</label>
                     <input id="user_id" type="email" wire:model="user_id" class="form-input"
                            placeholder="nama@perusahaan.com">
-                    <p class="mt-1 text-xs text-slate-400">
+                    <p class="form-help">
                         Diisi bila karyawan sudah punya akun ERP HPY; inilah yang menautkan karyawan dengan akun masuk.
                     </p>
-                    @error('user_id') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                    @error('user_id') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
                     <label class="form-label" for="cell_number">Nomor Ponsel</label>
                     <input id="cell_number" type="text" wire:model="cell_number" class="form-input" placeholder="08xxxxxxxxxx">
-                    @error('cell_number') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                    @error('cell_number') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
                     <label class="form-label" for="personal_email">Email Pribadi</label>
                     <input id="personal_email" type="email" wire:model="personal_email" class="form-input">
-                    @error('personal_email') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                    @error('personal_email') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
                     <label class="form-label" for="company_email">Email Perusahaan</label>
                     <input id="company_email" type="email" wire:model="company_email" class="form-input">
-                    @error('company_email') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                    @error('company_email') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div class="sm:col-span-2">
                     <label class="form-label" for="current_address">Alamat</label>
                     <textarea id="current_address" wire:model="current_address" rows="2" class="form-textarea"></textarea>
-                    @error('current_address') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                    @error('current_address') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
             </div>
         </x-card>

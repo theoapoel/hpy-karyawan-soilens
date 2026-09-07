@@ -12,8 +12,8 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v5l3 2M12 21a9 9 0 110-18 9 9 0 010 18z"></path>
                 </svg>
             </span>
-            <h2 class="text-base font-semibold text-dark">{{ $judul }}</h2>
-            <p class="max-w-md text-sm text-slate-500">
+            <h2 class="text-base font-semibold text-bright">{{ $judul }}</h2>
+            <p class="max-w-md text-sm text-dim">
                 Halaman ini akan tersedia pada tahap pengerjaan berikutnya.
             </p>
         </div>

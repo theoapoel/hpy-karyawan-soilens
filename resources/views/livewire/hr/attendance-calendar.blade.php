@@ -8,7 +8,7 @@
     {{-- Pengatur tampilan --}}
     <div class="card card-body mb-4">
         <div class="flex flex-wrap items-end justify-between gap-3">
-            <div class="flex items-end gap-2">
+            <div class="flex flex-wrap items-end gap-2">
                 <div>
                     <label class="form-label" for="bulan">Bulan</label>
                     <select id="bulan" wire:model.live="bulan" class="form-select w-40">
@@ -45,28 +45,28 @@
     </div>
 
     @if ($galat)
-        <div class="card card-body text-sm text-red-700">{{ $galat }}</div>
+        <div class="notice notice-red">{{ $galat }}</div>
     @else
         <div class="grid gap-4 lg:grid-cols-3">
             {{-- Kalender --}}
             <div class="lg:col-span-2">
                 <x-card>
                     <x-slot:actions>
-                        <button type="button" wire:click="bulanSebelumnya" class="btn-outline px-2 py-1" aria-label="Bulan sebelumnya">
+                        <button type="button" wire:click="bulanSebelumnya" class="btn-ghost btn-sm px-2" aria-label="Bulan sebelumnya">
                             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" d="M15 18l-6-6 6-6"/>
                             </svg>
                         </button>
-                        <button type="button" wire:click="bulanBerikutnya" class="btn-outline px-2 py-1" aria-label="Bulan berikutnya">
+                        <button type="button" wire:click="bulanBerikutnya" class="btn-ghost btn-sm px-2" aria-label="Bulan berikutnya">
                             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" d="M9 6l6 6-6 6"/>
                             </svg>
                         </button>
                     </x-slot:actions>
 
-                    <p class="mb-4 text-center text-base font-semibold text-dark">{{ $namaBulan }}</p>
+                    <p class="mb-4 text-center text-base font-semibold text-bright">{{ $namaBulan }}</p>
 
-                    <div class="grid grid-cols-7 gap-1 text-center text-xs font-medium uppercase text-slate-400">
+                    <div class="grid grid-cols-7 gap-1 text-center text-xs font-medium uppercase text-dim">
                         @foreach (['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as $h)
                             <div class="py-1">{{ $h }}</div>
                         @endforeach
@@ -96,7 +96,7 @@
                     </div>
 
                     {{-- Keterangan warna --}}
-                    <div class="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4 text-xs">
+                    <div class="mt-5 flex flex-wrap gap-2 border-t border-edge pt-4 text-xs">
                         @foreach (AttendanceService::WARNA as $status => $info)
                             <span class="rounded-full px-2.5 py-1 ring-1 {{ $info['kelas'] }}">{{ $info['label'] }}</span>
                         @endforeach
@@ -108,15 +108,15 @@
             <div class="space-y-4">
                 <x-card title="Rekap {{ $namaBulan }}">
                     @if (! $siap)
-                        <p class="text-sm text-slate-400">Memuat…</p>
+                        <x-spinner size="sm" label="Memuat…" class="text-sm" />
                     @elseif (empty($this->rekap))
-                        <p class="text-sm text-slate-400">Belum ada data kehadiran pada bulan ini.</p>
+                        <p class="text-sm text-dim">Belum ada data kehadiran pada bulan ini.</p>
                     @else
                         <dl class="space-y-2">
                             @foreach ($this->rekap as $status => $jumlah)
                                 <div class="flex items-center justify-between text-sm">
-                                    <dt class="text-slate-600">{{ AttendanceService::label($status) }}</dt>
-                                    <dd class="font-semibold text-dark">{{ $jumlah }}</dd>
+                                    <dt class="text-body">{{ AttendanceService::label($status) }}</dt>
+                                    <dd class="font-semibold text-bright">{{ $jumlah }}</dd>
                                 </div>
                             @endforeach
                         </dl>
@@ -126,32 +126,32 @@
                 <x-card title="Rincian Tanggal"
                         subtitle="{{ $tanggalDipilih ? \Illuminate\Support\Carbon::parse($tanggalDipilih)->translatedFormat('l, d F Y') : 'Klik salah satu tanggal' }}">
                     @if (! $tanggalDipilih)
-                        <p class="text-sm text-slate-400">Pilih tanggal pada kalender untuk melihat rinciannya.</p>
+                        <p class="text-sm text-dim">Pilih tanggal pada kalender untuk melihat rinciannya.</p>
                     @elseif (empty($this->rincianTerpilih))
-                        <p class="text-sm text-slate-400">
+                        <p class="text-sm text-dim">
                             {{ $hariLibur[$tanggalDipilih]['keterangan'] ?? 'Tidak ada catatan kehadiran pada tanggal ini.' }}
                         </p>
                     @else
                         <div class="space-y-3">
                             @foreach ($this->rincianTerpilih as $catatan)
-                                <div class="rounded-lg bg-slate-50 p-3 text-sm">
+                                <div class="rounded-lg bg-surface-2 p-3 text-sm">
                                     <div class="flex items-center justify-between">
-                                        <span class="font-medium text-dark">{{ $catatan['employee_name'] ?? $catatan['employee'] }}</span>
+                                        <span class="font-medium text-bright">{{ $catatan['employee_name'] ?? $catatan['employee'] }}</span>
                                         <span class="rounded-full px-2 py-0.5 text-xs ring-1 {{ AttendanceService::kelas($catatan['status'] ?? null) }}">
                                             {{ AttendanceService::label($catatan['status'] ?? null) }}
                                         </span>
                                     </div>
-                                    <dl class="mt-2 grid grid-cols-2 gap-1 text-xs text-slate-500">
-                                        <div>Jam masuk: <span class="text-dark">{{ $catatan['in_time'] ? \Illuminate\Support\Carbon::parse($catatan['in_time'])->format('H:i') : '—' }}</span></div>
-                                        <div>Jam pulang: <span class="text-dark">{{ $catatan['out_time'] ? \Illuminate\Support\Carbon::parse($catatan['out_time'])->format('H:i') : '—' }}</span></div>
-                                        <div>Jam kerja: <span class="text-dark">{{ $catatan['working_hours'] ? number_format((float) $catatan['working_hours'], 1, ',', '.').' jam' : '—' }}</span></div>
+                                    <dl class="mt-2 grid grid-cols-2 gap-1 text-xs text-dim">
+                                        <div>Jam masuk: <span class="text-bright">{{ $catatan['in_time'] ? \Illuminate\Support\Carbon::parse($catatan['in_time'])->format('H:i') : '—' }}</span></div>
+                                        <div>Jam pulang: <span class="text-bright">{{ $catatan['out_time'] ? \Illuminate\Support\Carbon::parse($catatan['out_time'])->format('H:i') : '—' }}</span></div>
+                                        <div>Jam kerja: <span class="text-bright">{{ $catatan['working_hours'] ? number_format((float) $catatan['working_hours'], 1, ',', '.').' jam' : '—' }}</span></div>
                                         <div>
                                             @if (! empty($catatan['late_entry']))
-                                                <span class="text-warning">Terlambat</span>
+                                                <span class="text-warning-ink">Terlambat</span>
                                             @elseif (! empty($catatan['early_exit']))
-                                                <span class="text-warning">Pulang awal</span>
+                                                <span class="text-warning-ink">Pulang awal</span>
                                             @else
-                                                <span class="text-slate-400">Tepat waktu</span>
+                                                <span class="text-dim">Tepat waktu</span>
                                             @endif
                                         </div>
                                     </dl>

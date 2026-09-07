@@ -30,11 +30,18 @@ class ErpAuthService
      * Proses masuk. Melempar ErpException bila kredensial salah atau server
      * tidak dapat dihubungi.
      */
-    public function login(string $email, string $password, bool $ingatSaya = false): User
+    public function login(string $pengenal, string $password, bool $ingatSaya = false): User
     {
-        $sesi = $this->erp->login($email, $password);
+        // $pengenal boleh berupa email atau username ERP; ERP mengembalikan email kanonik lewat cookie user_id.
+        $sesi = $this->erp->login($pengenal, $password);
 
         $this->simpanSesi($sesi['sid']);
+
+        $email = $sesi['user_id'] ?: $pengenal;
+
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $email = $this->cariEmailPengguna($pengenal) ?: $email;
+        }
 
         $pengguna = $this->sinkronPengguna($email, $sesi['full_name'] ?? null);
 
@@ -168,6 +175,20 @@ class ErpAuthService
                 'erp_roles' => $peranErp,
             ])->save();
         });
+    }
+
+    /** Cari email akun ERP dari username (cadangan bila cookie user_id tidak ada). */
+    protected function cariEmailPengguna(string $username): ?string
+    {
+        try {
+            $hasil = $this->erp->withSession($this->sid())->getResource('User', ['username' => $username], ['name'], 1);
+
+            return $hasil[0]['name'] ?? null;
+        } catch (ErpException $e) {
+            Log::info('Email pengguna ERP HPY tidak dapat dicari dari username: '.$e->getMessage());
+
+            return null;
+        }
     }
 
     /** Cari data karyawan yang tertaut ke akun pengguna. */

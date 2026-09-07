@@ -92,8 +92,9 @@ class EmployeeTable extends Component
     public function render(EmployeeService $karyawan)
     {
         return view('livewire.hr.employee-table', [
-            'daftarDepartemen' => $this->siap ? $karyawan->departemen() : [],
-            'daftarJabatan' => $this->siap ? $karyawan->jabatan() : [],
+            // Pilihan penyaring diambil dari nilai yang dipakai karyawan, bukan master ERP.
+            'daftarDepartemen' => $this->siap ? $karyawan->departemenTerpakai() : [],
+            'daftarJabatan' => $this->siap ? $karyawan->jabatanTerpakai() : [],
         ]);
     }
 }

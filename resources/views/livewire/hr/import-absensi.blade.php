@@ -1,29 +1,29 @@
 <div class="space-y-6">
 
     {{-- Ringkasan data tersimpan --}}
-    <div class="grid gap-4 sm:grid-cols-3">
-        <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-            <p class="text-xs text-slate-500">Karyawan Mesin</p>
-            <p class="mt-1 text-2xl font-semibold text-dark">{{ number_format($totalKaryawan, 0, ',', '.') }}</p>
+    <div class="m-stagger grid gap-4 sm:grid-cols-3">
+        <div class="card card-glow p-4">
+            <p class="text-xs font-medium uppercase tracking-wide text-dim">Karyawan Mesin</p>
+            <p class="num mt-1 text-2xl font-semibold text-bright">{{ number_format($totalKaryawan, 0, ',', '.') }}</p>
         </div>
-        <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-            <p class="text-xs text-slate-500">Log Tap</p>
-            <p class="mt-1 text-2xl font-semibold text-dark">{{ number_format($totalLog, 0, ',', '.') }}</p>
+        <div class="card card-glow p-4">
+            <p class="text-xs font-medium uppercase tracking-wide text-dim">Log Tap</p>
+            <p class="num mt-1 text-2xl font-semibold text-bright">{{ number_format($totalLog, 0, ',', '.') }}</p>
         </div>
-        <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-            <p class="text-xs text-slate-500">Rekap Harian</p>
-            <p class="mt-1 text-2xl font-semibold text-dark">{{ number_format($totalRekap, 0, ',', '.') }}</p>
+        <div class="card card-glow p-4">
+            <p class="text-xs font-medium uppercase tracking-wide text-dim">Rekap Harian</p>
+            <p class="num mt-1 text-2xl font-semibold text-bright">{{ number_format($totalRekap, 0, ',', '.') }}</p>
         </div>
     </div>
 
-    <form wire:submit="import" class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+    <form wire:submit="import" class="card p-5">
         <div class="space-y-5">
             @if ($galat)
-                <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">{{ $galat }}</div>
+                <div class="notice notice-red">{{ $galat }}</div>
             @endif
 
             @if ($hasil)
-                <div class="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800 ring-1 ring-green-200">
+                <div class="notice notice-green">
                     <p class="font-medium">Import selesai:</p>
                     <ul class="mt-1 list-inside list-disc space-y-0.5">
                         @isset($hasil['users'])
@@ -42,29 +42,29 @@
                 <div>
                     <label class="form-label" for="file-users">File Users (USERINFO)</label>
                     <input id="file-users" type="file" wire:model="fileUsers" accept=".xlsx,.xls"
-                           class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:text-sm file:font-medium file:text-dark hover:file:bg-slate-200">
-                    <p class="mt-1 text-xs text-slate-400">Kolom minimal: USERID, Badgenumber, Name.</p>
-                    @error('fileUsers') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
-                    <div wire:loading wire:target="fileUsers" class="mt-1 text-xs text-slate-500">Mengunggah…</div>
+                           class="form-file">
+                    <p class="form-help">Kolom minimal: USERID, Badgenumber, Name.</p>
+                    @error('fileUsers') <p class="form-error">{{ $message }}</p> @enderror
+                    <div wire:loading wire:target="fileUsers" class="mt-1 text-xs text-dim">Mengunggah…</div>
                 </div>
 
                 <div>
                     <label class="form-label" for="file-checkinout">File Checkin-Out (CHECKINOUT)</label>
                     <input id="file-checkinout" type="file" wire:model="fileCheckinout" accept=".xlsx,.xls"
-                           class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:text-sm file:font-medium file:text-dark hover:file:bg-slate-200">
-                    <p class="mt-1 text-xs text-slate-400">Kolom minimal: USERID, CHECKTIME.</p>
-                    @error('fileCheckinout') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
-                    <div wire:loading wire:target="fileCheckinout" class="mt-1 text-xs text-slate-500">Mengunggah…</div>
+                           class="form-file">
+                    <p class="form-help">Kolom minimal: USERID, CHECKTIME.</p>
+                    @error('fileCheckinout') <p class="form-error">{{ $message }}</p> @enderror
+                    <div wire:loading wire:target="fileCheckinout" class="mt-1 text-xs text-dim">Mengunggah…</div>
                 </div>
             </div>
 
             {{-- Preview isi file sebelum import --}}
             @foreach ([['Preview File Users', $previewUsers], ['Preview File Checkin-Out', $previewCheckinout]] as [$judul, $preview])
                 @if ($preview)
-                    <div class="rounded-lg ring-1 ring-slate-200">
-                        <div class="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
-                            <p class="text-sm font-medium text-dark">{{ $judul }}</p>
-                            <span class="text-xs text-slate-500">
+                    <div class="rounded-lg ring-1 ring-edge">
+                        <div class="flex items-center justify-between border-b border-edge px-4 py-2.5">
+                            <p class="text-sm font-medium text-bright">{{ $judul }}</p>
+                            <span class="text-xs text-dim">
                                 {{ number_format($preview['total'], 0, ',', '.') }} baris total,
                                 ditampilkan {{ count($preview['rows']) }} pertama
                             </span>
@@ -72,17 +72,17 @@
                         <div class="overflow-x-auto">
                             <table class="w-full text-sm">
                                 <thead>
-                                    <tr class="bg-slate-50 text-left text-xs text-slate-500">
+                                    <tr class="bg-surface-2 text-left text-xs text-dim">
                                         @foreach ($preview['kolom'] as $kolom)
                                             <th class="px-4 py-2 font-medium">{{ $kolom }}</th>
                                         @endforeach
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-slate-100">
+                                <tbody class="divide-y divide-edge">
                                     @foreach ($preview['rows'] as $row)
                                         <tr>
                                             @foreach ($preview['kolom'] as $kolom)
-                                                <td class="px-4 py-2 text-slate-600">{{ $row[$kolom] ?? '—' }}</td>
+                                                <td class="px-4 py-2 text-body">{{ $row[$kolom] ?? '—' }}</td>
                                             @endforeach
                                         </tr>
                                     @endforeach
@@ -93,7 +93,7 @@
                 @endif
             @endforeach
 
-            <div class="rounded-lg bg-slate-50 px-4 py-3 text-xs text-slate-500">
+            <div class="rounded-lg bg-surface-2 px-4 py-3 text-xs text-dim">
                 Boleh mengunggah salah satu file saja. Import file yang sama dua kali aman — data duplikat
                 otomatis dilewati. Rekap harian dihitung ulang: tap pertama per hari = jam masuk,
                 tap terakhir = jam pulang.

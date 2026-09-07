@@ -1,12 +1,12 @@
 <div wire:init="muat">
     @if ($galat)
-        <div class="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">
+        <div class="mb-4 notice notice-red">
             {{ $galat }}
         </div>
     @endif
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <x-stat-card label="Karyawan Aktif" color="primary"
+    <div class="m-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <x-stat-card label="Karyawan Aktif" color="neutral"
                      :value="$siap ? number_format($karyawanAktif, 0, ',', '.') : '…'"
                      caption="Seluruh perusahaan"
                      icon="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87M12 12a4 4 0 100-8 4 4 0 000 8z" />
@@ -29,11 +29,11 @@
 
     @if ($menungguPersetujuan > 0)
         <a href="{{ route('leave.index', ['lingkup' => 'semua', 'status' => 'Open']) }}"
-           class="mt-4 flex items-center justify-between rounded-lg bg-warning/10 px-4 py-3 text-sm ring-1 ring-warning/30 hover:bg-warning/15">
-            <span class="text-amber-800">
+           class="notice notice-amber mt-4 flex items-center justify-between gap-3 transition-shadow hover:ring-warning/60">
+            <span class="text-warning-ink">
                 <strong>{{ $menungguPersetujuan }}</strong> pengajuan cuti menunggu persetujuan Anda.
             </span>
-            <span class="font-medium text-amber-800">Tinjau &rarr;</span>
+            <span class="font-medium text-warning-ink">Tinjau &rarr;</span>
         </a>
     @endif
 </div>

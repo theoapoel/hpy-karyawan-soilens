@@ -1,14 +1,20 @@
 @props(['color' => 'slate'])
 
 @php
+    // Nama warna semantik dipetakan ke pil bergaya HPYERP (titik + tint).
     $tone = [
-        'slate' => 'bg-slate-100 text-slate-700',
-        'primary' => 'bg-primary/10 text-primary',
-        'secondary' => 'bg-secondary/10 text-sky-700',
-        'success' => 'bg-success/10 text-emerald-700',
-        'danger' => 'bg-danger/10 text-red-700',
-        'warning' => 'bg-warning/10 text-amber-700',
-    ][$color] ?? 'bg-slate-100 text-slate-700';
+        'slate' => 'pill-gray',
+        'gray' => 'pill-gray',
+        'primary' => 'pill-primary',
+        'secondary' => 'pill-primary',
+        'info' => 'pill-primary',
+        'success' => 'pill-green',
+        'green' => 'pill-green',
+        'danger' => 'pill-red',
+        'red' => 'pill-red',
+        'warning' => 'pill-amber',
+        'amber' => 'pill-amber',
+    ][$color] ?? 'pill-gray';
 @endphp
 
-<span {{ $attributes->merge(['class' => "badge $tone"]) }}>{{ $slot }}</span>
+<span {{ $attributes->merge(['class' => "pill $tone"]) }}>{{ $slot }}</span>

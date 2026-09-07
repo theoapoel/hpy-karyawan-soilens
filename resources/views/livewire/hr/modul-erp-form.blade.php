@@ -12,12 +12,12 @@
 
     {{-- Jendela formulir --}}
     @if ($terbuka)
-        <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-dark/50 p-4 sm:items-center"
+        <div x-motion="scrim" class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 backdrop-blur-sm p-4 sm:items-center"
              wire:keydown.escape="tutup">
-            <div class="my-8 w-full max-w-2xl rounded-xl bg-white shadow-xl" @click.outside="$wire.tutup()">
-                <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-                    <h2 class="text-base font-semibold text-dark">Buat {{ $konfig['label'] }}</h2>
-                    <button type="button" wire:click="tutup" class="text-slate-400 hover:text-dark" aria-label="Tutup">
+            <div x-motion="modal" role="dialog" aria-modal="true" class="my-8 w-full max-w-2xl rounded-xl border border-edge bg-surface shadow-xl" @click.outside="$wire.tutup()">
+                <div class="flex items-center justify-between border-b border-edge px-5 py-4">
+                    <h2 class="text-base font-semibold text-bright">Buat {{ $konfig['label'] }}</h2>
+                    <button type="button" wire:click="tutup" class="text-dim hover:text-bright" aria-label="Tutup">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>
                         </svg>
@@ -26,7 +26,7 @@
 
                 <form wire:submit="simpan" class="space-y-4 px-5 py-5">
                     @if ($galat)
-                        <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">{{ $galat }}</div>
+                        <div class="notice notice-red">{{ $galat }}</div>
                     @endif
 
                     <div class="grid gap-4 sm:grid-cols-2">
@@ -66,9 +66,9 @@
                                         @break
 
                                     @case('centang')
-                                        <label class="mt-2 flex items-center gap-2 text-sm text-slate-600">
+                                        <label class="mt-2 flex items-center gap-2 text-sm text-body">
                                             <input id="{{ $id }}" type="checkbox" wire:model="isian.{{ $nama }}"
-                                                   class="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary">
+                                                   class="form-check">
                                             Ya
                                         </label>
                                         @break
@@ -90,7 +90,7 @@
                                             @endforeach
                                         </select>
                                         @if (empty($opsi[$nama]))
-                                            <p class="mt-1 text-xs text-slate-400">Data {{ $field['doctype'] }} belum tersedia di ERP HPY.</p>
+                                            <p class="form-help">Data {{ $field['doctype'] }} belum tersedia di ERP HPY.</p>
                                         @endif
                                         @break
 
@@ -103,7 +103,7 @@
 
                     {{-- Tabel anak sederhana (mis. daftar KRA) --}}
                     @if ($anakForm = $konfig['anak_form'] ?? null)
-                        <div class="rounded-lg border border-slate-200 p-4">
+                        <div class="rounded-lg border border-edge p-4">
                             <p class="form-label">{{ $anakForm['label'] }}</p>
 
                             <div class="space-y-2">
@@ -112,7 +112,7 @@
                                         @foreach ($anakForm['kolom'] as $kolom)
                                             <div class="{{ $loop->first ? 'min-w-36 flex-1' : 'w-28' }}">
                                                 @if ($indeks === 0)
-                                                    <label class="mb-1 block text-xs text-slate-500">{{ $kolom['label'] }}</label>
+                                                    <label class="mb-1 block text-xs text-dim">{{ $kolom['label'] }}</label>
                                                 @endif
 
                                                 @if (($kolom['tipe'] ?? '') === 'link')
@@ -133,7 +133,7 @@
                                         @endforeach
 
                                         <button type="button" wire:click="hapusBaris({{ $indeks }})"
-                                                class="mb-1 text-slate-400 hover:text-danger" aria-label="Hapus baris"
+                                                class="mb-1 text-dim hover:text-danger" aria-label="Hapus baris"
                                                 @disabled(count($anak) <= 1)>
                                             <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>
@@ -143,13 +143,13 @@
                                 @endforeach
                             </div>
 
-                            <button type="button" wire:click="tambahBaris" class="btn-outline mt-3 px-3 py-1.5 text-xs">
+                            <button type="button" wire:click="tambahBaris" class="btn-ghost btn-sm mt-3">
                                 + Tambah Baris
                             </button>
                         </div>
                     @endif
 
-                    <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+                    <div class="flex justify-end gap-2 border-t border-edge pt-4">
                         <button type="button" wire:click="tutup" class="btn-outline">Batal</button>
                         <button type="submit" class="btn-primary" wire:loading.attr="disabled">
                             <span wire:loading.remove wire:target="simpan">Simpan</span>

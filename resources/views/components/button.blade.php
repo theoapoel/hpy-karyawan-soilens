@@ -1,5 +1,6 @@
 @props([
-    'variant' => 'primary', // primary | secondary | accent | outline | danger
+    'variant' => 'primary', // primary | secondary | accent | outline | ghost | danger
+    'size' => null,         // null | sm
     'type' => 'button',
     'href' => null,
 ])
@@ -9,9 +10,14 @@
         'primary' => 'btn-primary',
         'secondary' => 'btn-secondary',
         'accent' => 'btn-accent',
-        'outline' => 'btn-outline',
+        'outline' => 'btn-ghost',
+        'ghost' => 'btn-ghost',
         'danger' => 'btn-danger',
     ][$variant] ?? 'btn-primary';
+
+    if ($size === 'sm') {
+        $class .= ' btn-sm';
+    }
 @endphp
 
 @if ($href)

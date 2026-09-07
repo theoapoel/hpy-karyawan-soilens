@@ -27,17 +27,17 @@
                 </div>
             @endif
 
-            <span wire:loading class="mb-2.5 text-xs text-primary">Memuat…</span>
+            <span wire:loading class="mb-2.5 text-xs text-primary"><x-spinner size="sm" label="Memuat…" /></span>
         </div>
     </div>
 
     @if ($galat)
-        <div class="card card-body text-sm text-red-700">{{ $galat }}</div>
+        <div class="notice notice-red">{{ $galat }}</div>
     @else
         <div class="card overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-200 text-sm">
-                    <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                <table class="min-w-full divide-y divide-edge text-sm">
+                    <thead class="bg-surface-2 text-left text-xs uppercase tracking-wide text-dim">
                         <tr>
                             @foreach ($konfig['kolom'] as $kolom)
                                 <th class="px-5 py-3 font-medium">{{ $kolom['label'] }}</th>
@@ -45,11 +45,11 @@
                             <th class="px-5 py-3"></th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-edge">
                         @forelse ($data as $baris)
-                            <tr class="align-top hover:bg-slate-50">
+                            <tr class="align-top hover:bg-hover">
                                 @foreach ($konfig['kolom'] as $kolom)
-                                    <td class="px-5 py-3 {{ $loop->first ? 'font-medium text-dark' : 'text-slate-600' }}">
+                                    <td class="px-5 py-3 {{ $loop->first ? 'font-medium text-bright' : 'text-body' }}">
                                         @if ($loop->first)
                                             <a href="{{ route('modul.show', [$slug, $baris['name']]) }}"
                                                class="hover:text-primary hover:underline">
@@ -87,15 +87,15 @@
                                         @endif
 
                                         <a href="{{ route('modul.show', [$slug, $baris['name']]) }}"
-                                           class="text-sm font-medium text-slate-500 hover:text-primary hover:underline">Detail</a>
+                                           class="text-sm font-medium text-dim hover:text-primary hover:underline">Detail</a>
                                     </div>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ count($konfig['kolom']) + 1 }}" class="px-5 py-12 text-center text-sm text-slate-400">
+                                <td colspan="{{ count($konfig['kolom']) + 1 }}" class="px-5 py-12 text-center text-sm text-dim">
                                     @if (! $siap)
-                                        Memuat data…
+                                        <x-spinner label="Memuat data…" />
                                     @elseif (! auth()->user()->punyaDataKaryawan() && ! empty($konfig['milik_karyawan']) && $lingkup === 'saya')
                                         Akun Anda belum tertaut dengan data karyawan di ERP HPY.
                                     @else
@@ -109,13 +109,13 @@
             </div>
 
             @if ($this->totalHalaman > 1)
-                <div class="flex items-center justify-between border-t border-slate-200 px-5 py-3">
-                    <p class="text-xs text-slate-500">Halaman {{ $halaman }} dari {{ $this->totalHalaman }} &middot; {{ $total }} data</p>
+                <div class="flex items-center justify-between border-t border-edge px-5 py-3">
+                    <p class="text-xs text-dim">Halaman {{ $halaman }} dari {{ $this->totalHalaman }} &middot; {{ $total }} data</p>
                     <div class="flex gap-2">
                         <button type="button" wire:click="keHalaman({{ $halaman - 1 }})" @disabled($halaman <= 1)
-                                class="btn-outline px-3 py-1.5 text-xs disabled:opacity-40">Sebelumnya</button>
+                                class="btn-ghost btn-sm">Sebelumnya</button>
                         <button type="button" wire:click="keHalaman({{ $halaman + 1 }})" @disabled($halaman >= $this->totalHalaman)
-                                class="btn-outline px-3 py-1.5 text-xs disabled:opacity-40">Berikutnya</button>
+                                class="btn-ghost btn-sm">Berikutnya</button>
                     </div>
                 </div>
             @endif

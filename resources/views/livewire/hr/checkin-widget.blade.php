@@ -25,28 +25,28 @@
      x-init="ambilLokasi()">
 
     @if ($galat)
-        <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">{{ $galat }}</div>
+        <div class="notice notice-red">{{ $galat }}</div>
     @else
         <div class="space-y-4">
             {{-- Jam berjalan --}}
             <div class="text-center">
-                <p class="text-3xl font-semibold tabular-nums text-dark"
+                <p class="num text-3xl font-semibold text-bright"
                    x-data="{ jam: '' }"
                    x-init="jam = new Date().toLocaleTimeString('id-ID'); setInterval(() => jam = new Date().toLocaleTimeString('id-ID'), 1000)"
                    x-text="jam">—</p>
-                <p class="mt-1 text-sm text-slate-500">{{ now()->translatedFormat('l, d F Y') }}</p>
+                <p class="mt-1 text-sm text-dim">{{ now()->translatedFormat('l, d F Y') }}</p>
             </div>
 
             {{-- Status hari ini --}}
-            <div class="rounded-lg bg-slate-50 px-4 py-3 text-center text-sm">
+            <div class="rounded-lg bg-surface-2 px-4 py-3 text-center text-sm">
                 @if (! $siap)
-                    <span class="text-slate-400">Memuat status absensi…</span>
+                    <x-spinner size="sm" label="Memuat status absensi…" class="justify-center" />
                 @elseif ($statusTerakhir === 'masuk')
-                    <span class="text-emerald-700">Anda sudah absen masuk hari ini.</span>
+                    <span class="text-success">Anda sudah absen masuk hari ini.</span>
                 @elseif ($statusTerakhir === 'pulang')
-                    <span class="text-slate-600">Anda sudah absen pulang hari ini.</span>
+                    <span class="text-body">Anda sudah absen pulang hari ini.</span>
                 @else
-                    <span class="text-slate-500">Belum ada absensi hari ini.</span>
+                    <span class="text-dim">Belum ada absensi hari ini.</span>
                 @endif
             </div>
 
@@ -72,7 +72,7 @@
             </div>
 
             {{-- Lokasi --}}
-            <p class="flex items-center justify-center gap-1.5 text-xs text-slate-400">
+            <p class="flex items-center justify-center gap-1.5 text-xs text-dim">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s7-6.3 7-11a7 7 0 10-14 0c0 4.7 7 11 7 11z"/>
                     <circle cx="12" cy="10" r="2.5"/>
@@ -85,34 +85,34 @@
 
         {{-- Riwayat --}}
         @if (! $ringkas && $siap)
-            <div class="mt-6 border-t border-slate-200 pt-5">
-                <h3 class="mb-3 text-sm font-semibold text-dark">Riwayat Minggu Ini</h3>
+            <div class="mt-6 border-t border-edge pt-5">
+                <h3 class="mb-3 text-sm font-semibold text-bright">Riwayat Minggu Ini</h3>
 
                 @forelse ($this->riwayatMingguan as $tanggal => $catatan)
                     <div class="mb-4">
-                        <p class="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">
+                        <p class="mb-2 text-xs font-medium uppercase tracking-wide text-dim">
                             {{ \Illuminate\Support\Carbon::parse($tanggal)->translatedFormat('l, d F Y') }}
                         </p>
                         <div class="space-y-1.5">
                             @foreach (collect($catatan)->sortBy('time') as $baris)
-                                <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                                <div class="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 text-sm">
                                     <span class="flex items-center gap-2">
                                         <x-badge :color="strtoupper($baris['log_type']) === 'IN' ? 'success' : 'slate'">
                                             {{ strtoupper($baris['log_type']) === 'IN' ? 'Masuk' : 'Pulang' }}
                                         </x-badge>
-                                        <span class="tabular-nums text-dark">
+                                        <span class="num text-bright">
                                             {{ \Illuminate\Support\Carbon::parse($baris['time'])->format('H:i:s') }}
                                         </span>
                                     </span>
                                     @if (! empty($baris['device_id']))
-                                        <span class="truncate text-xs text-slate-400">{{ $baris['device_id'] }}</span>
+                                        <span class="truncate text-xs text-dim">{{ $baris['device_id'] }}</span>
                                     @endif
                                 </div>
                             @endforeach
                         </div>
                     </div>
                 @empty
-                    <p class="rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-400">
+                    <p class="rounded-lg bg-surface-2 px-4 py-6 text-center text-sm text-dim">
                         Belum ada absensi tercatat minggu ini.
                     </p>
                 @endforelse

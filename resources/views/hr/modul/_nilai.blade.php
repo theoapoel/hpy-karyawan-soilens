@@ -20,9 +20,9 @@
 
     @case('centang')
         @if (! empty($nilai))
-            <span class="text-emerald-600">✓ Ya</span>
+            <span class="inline-flex items-center gap-1 text-success"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>Ya</span>
         @else
-            <span class="text-slate-400">—</span>
+            <span class="text-dim">—</span>
         @endif
         @break
 
@@ -33,7 +33,7 @@
         @break
 
     @case('html')
-        <div class="prose prose-sm max-w-none text-slate-700">{!! strip_tags((string) $nilai, '<p><br><b><strong><i><em><ul><ol><li><h1><h2><h3><h4><table><tr><td><th><thead><tbody>') !!}</div>
+        <div class="prose prose-sm max-w-none text-body">{!! strip_tags((string) $nilai, '<p><br><b><strong><i><em><ul><ol><li><h1><h2><h3><h4><table><tr><td><th><thead><tbody>') !!}</div>
         @break
 
     @default

@@ -16,8 +16,8 @@
             @foreach ($konfig['detail'] ?? [] as $field)
                 @php $nilai = $dokumen[$field['field']] ?? null; @endphp
                 <div class="{{ in_array($field['tipe'] ?? '', ['html'], true) || (is_string($nilai) && mb_strlen($nilai) > 80) ? 'sm:col-span-2' : '' }}">
-                    <dt class="text-xs uppercase tracking-wide text-slate-400">{{ $field['label'] }}</dt>
-                    <dd class="mt-1 text-sm text-dark">
+                    <dt class="text-xs uppercase tracking-wide text-dim">{{ $field['label'] }}</dt>
+                    <dd class="mt-1 text-sm text-bright">
                         @include('hr.modul._nilai', ['tipe' => $field['tipe'] ?? 'teks', 'nilai' => $nilai, 'konfig' => $konfig])
                     </dd>
                 </div>
@@ -29,30 +29,30 @@
         @php $baris = $dokumen[$anak['field']] ?? []; @endphp
 
         <div class="card mt-4 overflow-hidden">
-            <div class="border-b border-slate-200 px-5 py-3">
-                <h2 class="text-sm font-semibold text-dark">{{ $anak['label'] }}</h2>
+            <div class="border-b border-edge px-5 py-3">
+                <h2 class="text-sm font-semibold text-bright">{{ $anak['label'] }}</h2>
             </div>
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-200 text-sm">
-                    <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                <table class="min-w-full divide-y divide-edge text-sm">
+                    <thead class="bg-surface-2 text-left text-xs uppercase tracking-wide text-dim">
                         <tr>
                             @foreach ($anak['kolom'] as $kolom)
                                 <th class="px-5 py-3 font-medium">{{ $kolom['label'] }}</th>
                             @endforeach
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-edge">
                         @forelse ($baris as $b)
-                            <tr class="hover:bg-slate-50">
+                            <tr class="hover:bg-hover">
                                 @foreach ($anak['kolom'] as $kolom)
-                                    <td class="px-5 py-3 text-slate-600">
+                                    <td class="px-5 py-3 text-body">
                                         @include('hr.modul._nilai', ['tipe' => $kolom['tipe'] ?? 'teks', 'nilai' => $b[$kolom['field']] ?? null, 'konfig' => $konfig])
                                     </td>
                                 @endforeach
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ count($anak['kolom']) }}" class="px-5 py-8 text-center text-sm text-slate-400">
+                                <td colspan="{{ count($anak['kolom']) }}" class="px-5 py-8 text-center text-sm text-dim">
                                     Belum ada data.
                                 </td>
                             </tr>

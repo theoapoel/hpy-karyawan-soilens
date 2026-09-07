@@ -3,12 +3,12 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap gap-2">
             @forelse ($saldo as $jenis => $sisa)
-                <span class="rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600 ring-1 ring-slate-200">
+                <span class="rounded-lg bg-surface-2 px-3 py-1.5 text-xs text-body ring-1 ring-edge">
                     {{ $jenis }}:
-                    <strong class="text-dark">{{ $sisa === null ? 'tidak tersedia' : rtrim(rtrim(number_format((float) $sisa, 1, ',', '.'), '0'), ',').' hari' }}</strong>
+                    <strong class="text-bright">{{ $sisa === null ? 'tidak tersedia' : rtrim(rtrim(number_format((float) $sisa, 1, ',', '.'), '0'), ',').' hari' }}</strong>
                 </span>
             @empty
-                <span class="text-xs text-slate-400">Saldo cuti belum tersedia di ERP HPY.</span>
+                <span class="text-xs text-dim">Saldo cuti belum tersedia di ERP HPY.</span>
             @endforelse
         </div>
 
@@ -22,12 +22,12 @@
 
     {{-- Jendela formulir --}}
     @if ($terbuka)
-        <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-dark/50 p-4 sm:items-center"
+        <div x-motion="scrim" class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 backdrop-blur-sm p-4 sm:items-center"
              wire:keydown.escape="tutup">
-            <div class="w-full max-w-lg rounded-xl bg-white shadow-xl" @click.outside="$wire.tutup()">
-                <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-                    <h2 class="text-base font-semibold text-dark">Pengajuan Cuti</h2>
-                    <button type="button" wire:click="tutup" class="text-slate-400 hover:text-dark" aria-label="Tutup">
+            <div x-motion="modal" role="dialog" aria-modal="true" class="w-full max-w-lg rounded-xl border border-edge bg-surface shadow-xl" @click.outside="$wire.tutup()">
+                <div class="flex items-center justify-between border-b border-edge px-5 py-4">
+                    <h2 class="text-base font-semibold text-bright">Pengajuan Cuti</h2>
+                    <button type="button" wire:click="tutup" class="text-dim hover:text-bright" aria-label="Tutup">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>
                         </svg>
@@ -36,7 +36,7 @@
 
                 <form wire:submit="ajukan" class="space-y-4 px-5 py-5">
                     @if ($galat)
-                        <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">{{ $galat }}</div>
+                        <div class="notice notice-red">{{ $galat }}</div>
                     @endif
 
                     <div>
@@ -47,25 +47,25 @@
                                 <option value="{{ $jenis }}">{{ $jenis }}</option>
                             @endforeach
                         </select>
-                        @error('leave_type') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                        @error('leave_type') <p class="form-error">{{ $message }}</p> @enderror
                     </div>
 
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div>
                             <label class="form-label" for="dari">Tanggal Mulai</label>
                             <input id="dari" type="date" wire:model.live="from_date" class="form-input">
-                            @error('from_date') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                            @error('from_date') <p class="form-error">{{ $message }}</p> @enderror
                         </div>
                         <div>
                             <label class="form-label" for="sampai">Tanggal Selesai</label>
                             <input id="sampai" type="date" wire:model.live="to_date" class="form-input">
-                            @error('to_date') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                            @error('to_date') <p class="form-error">{{ $message }}</p> @enderror
                         </div>
                     </div>
 
-                    <label class="flex items-center gap-2 text-sm text-slate-600">
+                    <label class="flex items-center gap-2 text-sm text-body">
                         <input type="checkbox" wire:model.live="half_day"
-                               class="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary">
+                               class="form-check">
                         Setengah hari
                     </label>
 
@@ -76,18 +76,18 @@
                         </div>
                     @endif
 
-                    <div class="rounded-lg bg-slate-50 px-4 py-2.5 text-sm text-slate-600">
-                        Total pengajuan: <strong class="text-dark">{{ $this->jumlahHari }} hari</strong>
+                    <div class="rounded-lg bg-surface-2 px-4 py-2.5 text-sm text-body">
+                        Total pengajuan: <strong class="text-bright">{{ $this->jumlahHari }} hari</strong>
                     </div>
 
                     <div>
                         <label class="form-label" for="alasan">Alasan</label>
                         <textarea id="alasan" wire:model="description" rows="3" class="form-textarea"
                                   placeholder="Tuliskan alasan pengajuan cuti…"></textarea>
-                        @error('description') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                        @error('description') <p class="form-error">{{ $message }}</p> @enderror
                     </div>
 
-                    <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+                    <div class="flex justify-end gap-2 border-t border-edge pt-4">
                         <button type="button" wire:click="tutup" class="btn-outline">Batal</button>
                         <button type="submit" class="btn-primary" wire:loading.attr="disabled">
                             <span wire:loading.remove wire:target="ajukan">Kirim Pengajuan</span>

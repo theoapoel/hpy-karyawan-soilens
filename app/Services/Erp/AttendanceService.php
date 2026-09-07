@@ -16,12 +16,12 @@ class AttendanceService
 
     /** Warna penanda status pada kalender. */
     public const WARNA = [
-        'Present' => ['label' => 'Hadir', 'kelas' => 'bg-success/15 text-emerald-700 ring-success/30'],
-        'Absent' => ['label' => 'Tidak Hadir', 'kelas' => 'bg-danger/15 text-red-700 ring-danger/30'],
-        'Half Day' => ['label' => 'Setengah Hari', 'kelas' => 'bg-warning/20 text-amber-700 ring-warning/40'],
-        'On Leave' => ['label' => 'Cuti', 'kelas' => 'bg-secondary/15 text-sky-700 ring-secondary/30'],
-        'Work From Home' => ['label' => 'Kerja dari Rumah', 'kelas' => 'bg-primary/10 text-primary ring-primary/25'],
-        'Holiday' => ['label' => 'Hari Libur', 'kelas' => 'bg-slate-100 text-slate-500 ring-slate-200'],
+        'Present' => ['label' => 'Hadir', 'kelas' => 'bg-success/15 text-success ring-success/30'],
+        'Absent' => ['label' => 'Tidak Hadir', 'kelas' => 'bg-danger/15 text-danger ring-danger/30'],
+        'Half Day' => ['label' => 'Setengah Hari', 'kelas' => 'bg-warning/15 text-warning-ink ring-warning/40'],
+        'On Leave' => ['label' => 'Cuti', 'kelas' => 'bg-primary/10 text-primary ring-primary/30'],
+        'Work From Home' => ['label' => 'Kerja dari Rumah', 'kelas' => 'bg-g-blue/15 text-primary ring-g-blue/40'],
+        'Holiday' => ['label' => 'Hari Libur', 'kelas' => 'bg-hover text-dim ring-edge'],
     ];
 
     public function __construct(protected ErpAuthService $auth) {}
@@ -105,6 +105,6 @@ class AttendanceService
     /** Kelas warna untuk sebuah status. */
     public static function kelas(?string $status): string
     {
-        return self::WARNA[$status]['kelas'] ?? 'bg-slate-50 text-slate-400 ring-slate-200';
+        return self::WARNA[$status]['kelas'] ?? 'bg-surface-2 text-dim ring-edge';
     }
 }

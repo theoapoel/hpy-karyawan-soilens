@@ -1,78 +1,277 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ──────────────────────────────────────────────────────────────
+   Token warna — disalin dari HPYERP.
+   Permukaan berlapis (Material): halaman abu lembut, kartu putih.
+   Aksen memakai varian "deep" Google (Blue 600, Green 700, dst.)
+   agar teks/ikon lolos WCAG AA di atas putih. Tint logo mentah
+   (#4285F4, #FBBC05, ...) hanya untuk bar merek dan tema gelap.
+   Disimpan sebagai triplet RGB agar utilitas Tailwind bisa
+   menambahkan opacity (bg-primary/10) dan mengikuti tema.
+   ────────────────────────────────────────────────────────────── */
+:root {
+    --c-ink: 241 243 244;           /* latar halaman            #f1f3f4 */
+    --c-surface: 255 255 255;       /* kartu, sidebar, topbar   #ffffff */
+    --c-surface-2: 248 249 250;     /* input, panel bersarang   #f8f9fa */
+    --c-edge: 218 220 224;          /* garis tepi               #dadce0 */
+    --c-edge-2: 189 193 198;        /* garis tepi lebih tegas   #bdc1c6 */
+    --c-body: 60 64 67;             /* teks isi     (10.6:1)    #3c4043 */
+    --c-bright: 32 33 36;           /* judul        (15.9:1)    #202124 */
+    --c-dim: 95 99 104;             /* teks redup   (5.9:1)     #5f6368 */
+    --c-hover: 60 64 67;            /* dasar hover/garis, dipadu alpha di bawah */
+    --a-hover: 0.08;
+    --a-line: 0.16;
+
+    --c-primary: 26 115 232;        /* Google Blue 600 (4.5:1)  #1a73e8 */
+    --c-on-accent: 255 255 255;     /* teks di atas tombol aksen */
+    --c-success: 24 128 56;         /* Google Green 700         #188038 */
+    --c-warning: 227 116 0;         /* Orange 700 — ikon/isian  #e37400 */
+    --c-warning-ink: 179 89 0;      /* Orange lebih gelap untuk teks kecil (4.8:1) */
+    --c-danger: 217 48 37;          /* Google Red 600           #d93025 */
+
+    --shadow-card: 0 1px 2px rgb(60 64 67 / 0.08), 0 1px 3px 1px rgb(60 64 67 / 0.05);
+    color-scheme: light;
+}
+
+html.dark {
+    --c-ink: 10 10 11;
+    --c-surface: 19 19 22;
+    --c-surface-2: 24 24 28;
+    --c-edge: 31 31 35;
+    --c-edge-2: 42 42 48;
+    --c-body: 161 161 170;
+    --c-bright: 250 250 250;
+    --c-dim: 133 133 142;           /* sedikit lebih terang dari HPYERP agar ≥4.5:1 */
+    --c-hover: 255 255 255;
+    --a-hover: 0.05;
+    --a-line: 0.08;
+
+    --c-primary: 138 180 248;       /* Google Blue 300 di atas gelap #8ab4f8 */
+    --c-on-accent: 10 10 11;
+    --c-success: 129 201 149;       /* #81c995 */
+    --c-warning: 253 214 99;        /* #fdd663 */
+    --c-warning-ink: 253 214 99;
+    --c-danger: 242 139 130;        /* #f28b82 */
+
+    --shadow-card: none;
+    color-scheme: dark;
+}
+
 @layer base {
     html {
-        @apply font-sans antialiased;
+        @apply bg-ink font-sans antialiased;
     }
 
     body {
-        @apply bg-light text-dark;
+        @apply bg-ink text-sm text-body;
     }
 
     [x-cloak] {
         display: none !important;
     }
+
+    ::selection {
+        background: rgb(var(--c-primary) / 0.25);
+    }
+
+    /* Fokus keyboard selalu terlihat (WCAG 2.2) */
+    :focus-visible {
+        outline: 2px solid rgb(var(--c-primary));
+        outline-offset: 2px;
+    }
+
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb { background: rgb(var(--c-edge-2)); border-radius: 999px; border: 2px solid rgb(var(--c-ink)); }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    /* Hormati preferensi gerak pengguna untuk semua transisi CSS */
+    @media (prefers-reduced-motion: reduce) {
+        *, ::before, ::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
+    }
 }
 
 @layer components {
+    /* ── Kartu ─────────────────────────────────────── */
     .card {
-        @apply bg-white shadow-sm rounded-lg border border-slate-200;
+        @apply relative rounded-xl border border-edge bg-surface;
+        box-shadow: var(--shadow-card);
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
-
+    .card:hover {
+        border-color: color-mix(in srgb, rgb(var(--c-primary)) 35%, rgb(var(--c-edge)));
+    }
+    .card-glow::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: radial-gradient(400px 160px at 85% 0%, rgb(var(--c-primary) / 0.10), transparent);
+        pointer-events: none;
+    }
     .card-body {
         @apply p-5;
     }
 
-    .btn {
-        @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium
-               transition focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-60;
+    /* ── Angka: monospace + tabular agar kolom tidak bergeser ── */
+    .num {
+        @apply font-mono tabular-nums;
     }
 
-    .btn-primary {
-        @apply btn bg-primary text-white hover:bg-blue-800 focus:ring-primary;
+    /* ── Pil status (titik warna + tint) ───────────── */
+    .pill {
+        @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium;
+    }
+    .pill::before {
+        content: '';
+        @apply h-1.5 w-1.5 shrink-0 rounded-full bg-current;
+    }
+    .pill-primary { @apply text-primary; background: rgb(var(--c-primary) / 0.12); }
+    .pill-green   { @apply text-success; background: rgb(var(--c-success) / 0.12); }
+    .pill-amber   { @apply text-warning-ink; background: rgb(var(--c-warning) / 0.14); }
+    .pill-red     { @apply text-danger; background: rgb(var(--c-danger) / 0.12); }
+    .pill-gray    { @apply bg-hover text-body; }
+
+    /* ── Pemberitahuan (galat, sukses, peringatan) ─── */
+    .notice {
+        @apply rounded-lg px-4 py-3 text-sm ring-1;
+    }
+    .notice-red     { @apply text-danger ring-danger/25; background: rgb(var(--c-danger) / 0.08); }
+    .notice-green   { @apply text-success ring-success/25; background: rgb(var(--c-success) / 0.08); }
+    .notice-amber   { @apply text-warning-ink ring-warning/30; background: rgb(var(--c-warning) / 0.10); }
+    .notice-primary { @apply text-primary ring-primary/25; background: rgb(var(--c-primary) / 0.08); }
+
+    /* ── Tautan sidebar ────────────────────────────── */
+    .side-link {
+        @apply relative flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-body transition-colors duration-150;
+        min-height: 40px;
+    }
+    .side-link:hover {
+        @apply bg-hover text-bright;
+    }
+    .side-link.active {
+        @apply text-primary;
+        background: rgb(var(--c-primary) / 0.10);
+    }
+    .side-link.active::before {
+        content: '';
+        @apply absolute -left-3 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r bg-primary;
+    }
+    .side-sub {
+        @apply text-xs;
+        min-height: 36px;
+    }
+    .side-sub.active::before {
+        display: none;
     }
 
-    .btn-secondary {
-        @apply btn bg-secondary text-white hover:bg-sky-600 focus:ring-secondary;
-    }
-
-    .btn-accent {
-        @apply btn bg-accent text-white hover:bg-amber-600 focus:ring-accent;
-    }
-
-    .btn-outline {
-        @apply btn border border-slate-300 bg-white text-dark hover:bg-slate-50 focus:ring-slate-300;
-    }
-
-    .btn-danger {
-        @apply btn bg-danger text-white hover:bg-red-600 focus:ring-danger;
-    }
-
+    /* ── Formulir ──────────────────────────────────── */
     .form-input,
     .form-select,
     .form-textarea {
-        @apply w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-dark shadow-sm
-               placeholder:text-slate-400 focus:border-primary focus:ring-1 focus:ring-primary;
+        @apply w-full min-w-0 rounded-lg border border-edge-2 bg-surface-2 px-3 py-2 text-sm text-bright shadow-none placeholder:text-dim;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .form-input:focus,
+    .form-select:focus,
+    .form-textarea:focus {
+        @apply border-primary outline-none;
+        box-shadow: 0 0 0 3px rgb(var(--c-primary) / 0.15);
+    }
+    .form-input:read-only { @apply text-body; }
+    .form-input:disabled,
+    .form-select:disabled,
+    .form-textarea:disabled { @apply cursor-not-allowed opacity-50; }
+    .form-select { @apply pr-9; }
+    .form-label { @apply mb-1 block text-sm font-medium text-body; }
+    .form-help  { @apply mt-1 text-xs text-dim; }
+    .form-error { @apply mt-1 text-xs text-danger; }
+    .form-check {
+        @apply h-4 w-4 cursor-pointer rounded border-edge-2 bg-surface-2 text-primary focus:ring-primary focus:ring-offset-0;
+    }
+    .form-file {
+        @apply block w-full cursor-pointer text-sm text-body file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-hover file:px-4 file:py-2 file:text-sm file:font-medium file:text-bright hover:file:bg-edge;
+    }
+    /* Ukuran 16px di layar kecil mencegah zoom otomatis iOS saat fokus */
+    @media (max-width: 639px) {
+        .form-input, .form-select, .form-textarea { font-size: 16px; }
     }
 
-    .form-label {
-        @apply mb-1 block text-sm font-medium text-slate-700;
+    /* ── Tombol ────────────────────────────────────── */
+    .btn {
+        @apply inline-flex cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium leading-none transition-[background-color,color,border-color,opacity,transform] duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 motion-reduce:active:scale-100;
+        min-height: 2.5rem;
+    }
+    .btn-primary   { @apply btn bg-primary text-on-accent shadow-sm hover:bg-primary/90; }
+    .btn-secondary { @apply btn bg-primary/10 text-primary hover:bg-primary/15; }
+    .btn-accent    { @apply btn bg-warning text-[#202124] hover:bg-warning/90; }
+    .btn-ghost,
+    .btn-outline   { @apply btn border border-edge bg-surface text-body hover:border-edge-2 hover:text-bright; }
+    .btn-danger    { @apply btn bg-danger text-on-accent hover:bg-danger/90; }
+    .btn-sm        { @apply px-3 py-1.5 text-xs; min-height: 2rem; }
+    .icon-btn {
+        @apply inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-dim transition-colors duration-150 hover:bg-hover hover:text-bright disabled:pointer-events-none disabled:opacity-50;
+    }
+    .theme-toggle { @apply icon-btn rounded-full; }
+    .link { @apply cursor-pointer font-medium text-primary hover:underline; }
+
+    /* ── Avatar inisial ────────────────────────────── */
+    .avatar {
+        @apply inline-flex shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary;
     }
 
-    .badge {
-        @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
+    /* ── Logo perusahaan: tetap transparan di kedua tema; di tema gelap
+          diberi sedikit pencerahan dan bayangan tipis agar teks gelapnya terbaca ── */
+    .logo-plate { @apply inline-flex items-center justify-center rounded-lg; }
+    html.dark .logo-plate img {
+        filter: brightness(1.25) contrast(1.05) drop-shadow(0 0 1px rgb(255 255 255 / 0.55));
     }
 
-    .sidebar-link {
-        @apply flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-blue-100
-               transition hover:bg-white/10 hover:text-white;
+    /* ── Bar merek (gradien 4 warna Google) ───────── */
+    .brand-bar {
+        height: 3px;
+        background: linear-gradient(90deg, #4285F4, #EA4335, #FBBC05, #34A853);
+    }
+    .bar-track { @apply h-1 overflow-hidden rounded-full bg-hover; }
+    .bar-fill  { @apply h-full rounded-full; background: linear-gradient(90deg, #4285F4, #EA4335, #FBBC05, #34A853); }
+
+    /* ── Tautan lompat ke konten (keyboard) ───────── */
+    .skip-link {
+        @apply sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary focus:shadow-xl;
     }
 
-    .sidebar-link-active {
-        @apply bg-white/15 text-white;
+    .kbd {
+        @apply inline-flex items-center gap-0.5 rounded border border-edge-2 bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-dim;
     }
+}
+
+/* ── Grain halus (hanya tema gelap, seperti HPYERP) ── */
+.grain::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.025;
+    z-index: 50;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.8'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+html:not(.dark) .grain::after { display: none; }
+
+/* ── Motion: sembunyikan elemen yang akan dianimasikan saat halaman dimuat.
+      Hanya berlaku bila JS aktif (html.js) dan sebelum resources/js/motion.js
+      memasang kelas m-ready. Animasi pengaman memunculkan kembali setelah 1,2 s
+      seandainya skrip gagal, sehingga konten tidak pernah hilang permanen. ── */
+html.js:not(.m-ready) .m-page,
+html.js:not(.m-ready) .m-stagger > * {
+    opacity: 0;
+    animation: m-safety 0s linear 1.2s forwards;
+}
+@keyframes m-safety {
+    to { opacity: 1; }
 }
