@@ -26,7 +26,7 @@ return [
     |
     */
 
-    'asset_url' => rtrim(env('APP_URL', ''), '/').'/livewire/livewire.js',
+    'asset_url' => rtrim(env('APP_URL', ''), '/').'/livewire/livewire.min.js',
 
     /*
     |---------------------------------------------------------------------------

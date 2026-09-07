@@ -10,8 +10,12 @@ use App\Livewire\HR\DashboardGrafik;
 use App\Livewire\HR\DashboardRingkasan;
 use App\Livewire\HR\EmployeeForm;
 use App\Livewire\HR\EmployeeTable;
+use App\Livewire\HR\ImportAbsensi;
+use App\Livewire\HR\LeaveAllocationTable;
 use App\Livewire\HR\LeaveApprovalTable;
 use App\Livewire\HR\LeaveForm;
+use App\Livewire\HR\ModulErpForm;
+use App\Livewire\HR\ModulErpTable;
 use App\Services\Erp\ErpClient;
 use App\Support\LivewireSubDirektori;
 use Illuminate\Support\Carbon;
@@ -58,5 +62,9 @@ class AppServiceProvider extends ServiceProvider
         Livewire::component('hr.holiday-work-report', \App\Livewire\HR\HolidayWorkReport::class);
         Livewire::component('hr.leave-form', LeaveForm::class);
         Livewire::component('hr.leave-approval-table', LeaveApprovalTable::class);
+        Livewire::component('hr.leave-allocation-table', LeaveAllocationTable::class);
+        Livewire::component('hr.modul-erp-form', ModulErpForm::class);
+        Livewire::component('hr.modul-erp-table', ModulErpTable::class);
+        Livewire::component('hr.import-absensi', ImportAbsensi::class);
     }
 }
