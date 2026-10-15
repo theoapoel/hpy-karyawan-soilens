@@ -53,6 +53,8 @@ class AppServiceProvider extends ServiceProvider
         // Nama komponen Livewire didaftarkan manual agar tetap ringkas: hr.nama-komponen
         Livewire::component('hr.dashboard-ringkasan', DashboardRingkasan::class);
         Livewire::component('hr.dashboard-grafik', DashboardGrafik::class);
+        Livewire::component('hr.dashboard-kehadiran-bulanan', \App\Livewire\HR\DashboardKehadiranBulanan::class);
+        Livewire::component('hr.dashboard-belum-absen', \App\Livewire\HR\DashboardBelumAbsen::class);
         Livewire::component('hr.employee-table', EmployeeTable::class);
         Livewire::component('hr.employee-form', EmployeeForm::class);
         Livewire::component('hr.checkin-widget', CheckinWidget::class);
@@ -66,5 +68,8 @@ class AppServiceProvider extends ServiceProvider
         Livewire::component('hr.modul-erp-form', ModulErpForm::class);
         Livewire::component('hr.modul-erp-table', ModulErpTable::class);
         Livewire::component('hr.import-absensi', ImportAbsensi::class);
+        Livewire::component('hr.modul-erp-aksi', \App\Livewire\HR\ModulErpAksi::class);
+        Livewire::component('hr.payroll-settings', \App\Livewire\HR\PayrollSettings::class);
+        Livewire::component('hr.payroll-bayar', \App\Livewire\HR\PayrollBayar::class);
     }
 }

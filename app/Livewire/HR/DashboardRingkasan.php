@@ -27,6 +27,12 @@ class DashboardRingkasan extends Component
 
     public int $menungguPersetujuan = 0;
 
+    public ?int $trenHadir = null;
+
+    public ?int $trenCuti = null;
+
+    public ?int $trenTerlambat = null;
+
     /** Data dimuat setelah halaman tampil agar halaman terasa cepat. */
     public function muat(
         EmployeeService $karyawan,
@@ -35,11 +41,21 @@ class DashboardRingkasan extends Component
     ): void {
         try {
             $pengguna = auth()->user();
+            // Dibandingkan dengan hari yang sama minggu lalu agar tidak bias
+            // hari kerja vs akhir pekan (mis. Senin dibandingkan Minggu).
+            $mingguLalu = now()->subWeek();
 
             $this->karyawanAktif = $karyawan->jumlahAktif();
+
             $this->hadirHariIni = $absensi->jumlahHadirHariIni();
+            $this->trenHadir = $this->hadirHariIni - $absensi->jumlahHadirHariIni($mingguLalu);
+
             $this->terlambatHariIni = $absensi->jumlahTerlambatHariIni();
+            $this->trenTerlambat = $this->terlambatHariIni - $absensi->jumlahTerlambatHariIni('08:00:00', $mingguLalu);
+
             $this->cutiHariIni = $cuti->jumlahCutiPada(now());
+            $this->trenCuti = $this->cutiHariIni - $cuti->jumlahCutiPada($mingguLalu);
+
             $this->menungguPersetujuan = $pengguna->bolehMenyetujui() ? $cuti->jumlahMenunggu() : 0;
         } catch (ErpException $e) {
             $this->galat = $e->getMessage();

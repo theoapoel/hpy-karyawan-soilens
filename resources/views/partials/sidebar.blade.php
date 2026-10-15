@@ -24,8 +24,6 @@
          'icon' => 'M9 12l2 2 4-4M5 4h14v16H5z'],
         ['route' => 'leave-allocation.index', 'label' => 'Alokasi Cuti', 'peran' => null,
          'icon' => 'M4 6h16M4 12h10M4 18h6M17 15l2 2 4-4'],
-        ['route' => 'salary-slip.index', 'label' => 'Slip Gaji', 'peran' => null,
-         'icon' => 'M7 8h10M7 12h6M6 3h12v18l-3-2-3 2-3-2-3 2z'],
         ['route' => 'holiday.index', 'label' => 'Hari Libur', 'peran' => null,
          'icon' => 'M12 3v18M3 12h18M6 6l12 12M18 6L6 18'],
     ];
@@ -67,8 +65,9 @@
         {{-- Grup modul ERP (Performance, Recruitment, Lifecycle, Training, Loans) --}}
         @foreach (\App\Services\Erp\ModulErpService::grupUntuk($pengguna) as $kodeGrup => $grup)
             @php
-                $aktifGrup = request()->routeIs('modul.*')
-                    && in_array(request()->route('modul'), $grup['modul'], true);
+                $aktifGrup = (request()->routeIs('modul.*')
+                        && in_array(request()->route('modul'), $grup['modul'], true))
+                    || collect($grup['tautan'] ?? [])->contains(fn ($t) => request()->routeIs($t['route']));
             @endphp
 
             <div x-data="{ buka: {{ $aktifGrup ? 'true' : 'false' }} }">
@@ -98,6 +97,15 @@
                            class="side-link side-sub {{ $aktifModul ? 'active' : '' }}"
                            @if ($aktifModul) aria-current="page" @endif>
                             {{ $konfigModul['label'] }}
+                        </a>
+                    @endforeach
+
+                    @foreach ($grup['tautan'] ?? [] as $tautan)
+                        @continue(! Route::has($tautan['route']))
+                        <a href="{{ route($tautan['route']) }}"
+                           class="side-link side-sub {{ request()->routeIs($tautan['route']) ? 'active' : '' }}"
+                           @if (request()->routeIs($tautan['route'])) aria-current="page" @endif>
+                            {{ $tautan['label'] }}
                         </a>
                     @endforeach
                 </div>

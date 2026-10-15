@@ -1,0 +1,170 @@
+{#- Print Format "Slip Gaji HPY" untuk Salary Slip (ERP HPY / Frappe HR 15).
+    Dipasang ke ERP oleh: php artisan erp:payroll-format-cetak --tulis
+    Satu halaman A4. Iuran yang ditanggung perusahaan dipisahkan dari
+    pendapatan/potongan karyawan agar angka yang dibaca karyawan bersih. -#}
+{%- set bulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'] -%}
+{%- macro tgl(d) -%}{%- set x = frappe.utils.getdate(d) -%}{{ x.day }} {{ bulan[x.month] }} {{ x.year }}{%- endmacro -%}
+{%- macro rp(v) -%}{{ '{:,.0f}'.format(v or 0)|replace(',', '.') }}{%- endmacro -%}
+
+{%- macro terbilang(n) -%}
+{%- set n = n|int -%}
+{%- set satuan = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'] -%}
+{%- if n < 12 %}{{ satuan[n] }}
+{%- elif n < 20 %}{{ terbilang(n - 10) }} Belas
+{%- elif n < 100 %}{{ terbilang(n // 10) }} Puluh {{ terbilang(n % 10) }}
+{%- elif n < 200 %}Seratus {{ terbilang(n - 100) }}
+{%- elif n < 1000 %}{{ terbilang(n // 100) }} Ratus {{ terbilang(n % 100) }}
+{%- elif n < 2000 %}Seribu {{ terbilang(n - 1000) }}
+{%- elif n < 1000000 %}{{ terbilang(n // 1000) }} Ribu {{ terbilang(n % 1000) }}
+{%- elif n < 1000000000 %}{{ terbilang(n // 1000000) }} Juta {{ terbilang(n % 1000000) }}
+{%- else %}{{ terbilang(n // 1000000000) }} Miliar {{ terbilang(n % 1000000000) }}
+{%- endif -%}
+{%- endmacro -%}
+
+{%- set perusahaan = frappe.get_doc('Company', doc.company) -%}
+{%- set karyawan = frappe.db.get_value('Employee', doc.employee, ['date_of_joining', 'bank_name', 'bank_ac_no', 'ctc'], as_dict=True) or {} -%}
+{%- set ssa = frappe.db.get_value('Salary Structure Assignment', {'employee': doc.employee, 'docstatus': 1, 'from_date': ['<=', doc.end_date]}, ['income_tax_slab', 'base'], as_dict=True, order_by='from_date desc') or {} -%}
+{%- set ptkp = (ssa.income_tax_slab or '').split(' ')[-1] if ssa.income_tax_slab else '-' -%}
+
+{%- set pend_karyawan = [] -%}{%- set pend_perusahaan = [] -%}
+{%- for r in doc.earnings -%}
+  {%- if '(Perusahaan)' in r.salary_component -%}{%- set _ = pend_perusahaan.append(r) -%}{%- else -%}{%- set _ = pend_karyawan.append(r) -%}{%- endif -%}
+{%- endfor -%}
+{%- set pot_karyawan = [] -%}{%- set pot_info = [] -%}
+{%- for r in doc.deductions -%}
+  {%- if '(Perusahaan)' in r.salary_component -%}
+  {%- elif r.do_not_include_in_total -%}{%- set _ = pot_info.append(r) -%}
+  {%- else -%}{%- set _ = pot_karyawan.append(r) -%}{%- endif -%}
+{%- endfor -%}
+{%- set ns = namespace(pend=0, pot=0, perusahaan=0) -%}
+{%- for r in pend_karyawan -%}{%- set ns.pend = ns.pend + (r.amount or 0) -%}{%- endfor -%}
+{%- for r in pot_karyawan -%}{%- set ns.pot = ns.pot + (r.amount or 0) -%}{%- endfor -%}
+{%- for r in pend_perusahaan -%}{%- set ns.perusahaan = ns.perusahaan + (r.amount or 0) -%}{%- endfor -%}
+{%- set baris = [pend_karyawan|length, pot_karyawan|length]|max -%}
+
+<style>
+  .slip { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #1f2937; font-size: 11px; line-height: 1.4; }
+  .slip table { border-collapse: collapse; width: 100%; }
+  .slip td, .slip th { padding: 0 !important; margin: 0; }
+  .slip .r, .slip .nowrap { white-space: nowrap; }
+  .slip .kop { border-bottom: 2px solid #0f766e; padding-bottom: 8px; margin-bottom: 10px; }
+  .slip .kop td { vertical-align: bottom !important; padding: 0 0 8px !important; }
+  .slip .nama-perusahaan { font-size: 17px; font-weight: 700; color: #0f766e; letter-spacing: .3px; }
+  .slip .sub { color: #6b7280; font-size: 9.5px; }
+  .slip .judul { text-align: right; }
+  .slip .judul .h { font-size: 15px; font-weight: 700; letter-spacing: 1px; }
+  .slip .judul .p { font-size: 11px; color: #374151; }
+  .slip .status { display: inline-block; padding: 1px 6px !important; border-radius: 3px; font-size: 8.5px; font-weight: 700; letter-spacing: .5px; color: #fff; background: #0f766e; }
+  .slip .status.draft { background: #9ca3af; }
+  .slip .info td { padding: 3px 0 !important; vertical-align: top !important; white-space: nowrap; }
+  .slip .info .k { color: #6b7280; width: 110px; }
+  .slip .info .v { font-weight: 600; padding-right: 14px; }
+  .slip .kotak { margin-top: 14px; }
+  .slip .kotak > td { vertical-align: top !important; width: 50%; }
+  .slip .kotak > td + td { padding: 0 0 0 12px !important; }
+  .slip .rincian th { background: #0f766e; color: #fff; text-align: left; padding: 6px 8px !important; font-size: 9.5px; text-transform: uppercase; letter-spacing: .4px; }
+  .slip .rincian th.r, .slip .rincian td.r { text-align: right; }
+  .slip .rincian td { padding: 6px 8px !important; border-bottom: 1px solid #e5e7eb; }
+  .slip .rincian tr.kosong td { border-bottom: 1px solid #f3f4f6; color: transparent; }
+  .slip .rincian tr.total td { border-top: 1.5px solid #0f766e; border-bottom: none; font-weight: 700; background: #f0fdfa; }
+  .slip .ringkas { margin-top: 14px; }
+  .slip .ringkas td { padding: 4px 8px !important; }
+  .slip .ringkas .k { color: #374151; }
+  .slip .ringkas .r { text-align: right; font-weight: 600; }
+  .slip .bersih td { background: #0f766e; color: #fff; font-size: 13px; font-weight: 700; padding: 8px 8px !important; white-space: nowrap; }
+  .slip .terbilang { font-style: italic; color: #374151; padding: 7px 8px !important; border: 1px dashed #99f6e4; background: #f0fdfa; margin-top: 6px; }
+  .slip .catatan { margin-top: 14px; font-size: 9.5px; color: #6b7280; }
+  .slip .catatan td { padding: 2.5px 6px !important; }
+  .slip .ttd { margin-top: 26px; }
+  .slip .ttd td { width: 33%; text-align: center; vertical-align: top !important; font-size: 9.5px; color: #374151; }
+  .slip .ttd .garis { margin-top: 44px; border-top: 1px solid #9ca3af; width: 70%; margin-left: auto; margin-right: auto; padding-top: 3px; }
+  .slip .kaki { margin-top: 16px; font-size: 8.5px; color: #9ca3af; text-align: center; border-top: 1px solid #e5e7eb; padding-top: 4px; }
+</style>
+
+<div class="slip">
+  <table class="kop">
+    <tr>
+      <td>
+        <div class="nama-perusahaan">{{ perusahaan.company_name }}</div>
+        <div class="sub">{{ [perusahaan.phone_no, perusahaan.email, perusahaan.website]|select|join(' &middot; ') }}</div>
+      </td>
+      <td class="judul">
+        <div class="h">SLIP GAJI</div>
+        <div class="p">Periode {{ bulan[frappe.utils.getdate(doc.start_date).month] }} {{ frappe.utils.getdate(doc.start_date).year }}</div>
+        <div><span class="status {{ 'draft' if doc.docstatus == 0 else '' }}">{{ 'DRAF' if doc.docstatus == 0 else ('DIBATALKAN' if doc.docstatus == 2 else 'RESMI') }}</span></div>
+      </td>
+    </tr>
+  </table>
+
+  <table class="info">
+    <tr>
+      <td class="k">Nama</td><td class="v">{{ doc.employee_name }}</td>
+      <td class="k">Periode</td><td class="v">{{ tgl(doc.start_date) }} &ndash; {{ tgl(doc.end_date) }}</td>
+    </tr>
+    <tr>
+      <td class="k">ID Karyawan</td><td class="v">{{ doc.employee }}</td>
+      <td class="k">Hari Kerja/Dibayar</td><td class="v">{{ doc.total_working_days|int }} / {{ doc.payment_days|int }} hari{% if doc.leave_without_pay %} (tanpa upah {{ doc.leave_without_pay|int }}){% endif %}</td>
+    </tr>
+    <tr>
+      <td class="k">Jabatan</td><td class="v">{{ doc.designation or '-' }}{% if doc.department %} &middot; {{ doc.department }}{% endif %}</td>
+      <td class="k">Status PTKP</td><td class="v">{{ ptkp }}</td>
+    </tr>
+    <tr>
+      <td class="k">Tanggal Masuk</td><td class="v">{{ tgl(karyawan.date_of_joining) if karyawan.date_of_joining else '-' }}</td>
+      <td class="k">Rekening</td><td class="v">{{ [karyawan.bank_name, karyawan.bank_ac_no]|select|join(' ') or '-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">Nomor Slip</td><td class="v">{{ doc.name }}</td>
+      <td class="k">Tanggal Bayar</td><td class="v">{{ tgl(doc.posting_date) }}</td>
+    </tr>
+  </table>
+
+  <table style="margin-top:14px"><tr class="kotak">
+    <td>
+      <table class="rincian">
+        <tr><th>Pendapatan</th><th class="r">Jumlah (Rp)</th></tr>
+        {% for r in pend_karyawan %}<tr><td>{{ r.salary_component }}</td><td class="r">{{ rp(r.amount) }}</td></tr>{% endfor %}
+        {% for i in range(baris - pend_karyawan|length) %}<tr class="kosong"><td>.</td><td></td></tr>{% endfor %}
+        <tr class="total"><td>Total Pendapatan</td><td class="r">{{ rp(ns.pend) }}</td></tr>
+      </table>
+    </td>
+    <td>
+      <table class="rincian">
+        <tr><th>Potongan</th><th class="r">Jumlah (Rp)</th></tr>
+        {% for r in pot_karyawan %}<tr><td>{{ r.salary_component }}</td><td class="r">{{ rp(r.amount) }}</td></tr>{% endfor %}
+        {% for i in range(baris - pot_karyawan|length) %}<tr class="kosong"><td>.</td><td></td></tr>{% endfor %}
+        <tr class="total"><td>Total Potongan</td><td class="r">{{ rp(ns.pot) }}</td></tr>
+      </table>
+    </td>
+  </tr></table>
+
+  <table class="ringkas">
+    <tr><td class="k" style="width:60%"></td><td class="k">Total Pendapatan</td><td class="r">Rp {{ rp(ns.pend) }}</td></tr>
+    <tr><td></td><td class="k">Total Potongan</td><td class="r">(Rp {{ rp(ns.pot) }})</td></tr>
+    <tr class="bersih"><td></td><td class="nowrap">GAJI BERSIH DITERIMA</td><td class="r">Rp {{ rp(doc.rounded_total or doc.net_pay) }}</td></tr>
+  </table>
+  <div class="terbilang">Terbilang: {{ terbilang(doc.rounded_total or doc.net_pay)|trim|replace('  ', ' ') }} Rupiah</div>
+
+  {% if pend_perusahaan or pot_info %}
+  <table class="catatan">
+    <tr><td colspan="4" style="font-weight:700;color:#374151;padding-top:6px">Informasi (tidak memengaruhi gaji bersih)</td></tr>
+    {% for r in pend_perusahaan %}
+    <tr><td style="width:50%">{{ r.salary_component|replace(' (Perusahaan)', '') }} &mdash; ditanggung perusahaan</td><td class="r" style="text-align:right;width:15%">Rp {{ rp(r.amount) }}</td><td></td><td></td></tr>
+    {% endfor %}
+    {% for r in pot_info %}
+    <tr><td>{{ r.salary_component }} &mdash; pengurang penghasilan kena pajak</td><td style="text-align:right">Rp {{ rp(r.amount) }}</td><td></td><td></td></tr>
+    {% endfor %}
+    {% if pend_perusahaan %}<tr><td style="font-weight:600">Total iuran ditanggung perusahaan</td><td style="text-align:right;font-weight:600">Rp {{ rp(ns.perusahaan) }}</td><td></td><td></td></tr>{% endif %}
+  </table>
+  {% endif %}
+
+  <table class="ttd">
+    <tr>
+      <td>Disiapkan oleh<div class="garis">HR &amp; Payroll</div></td>
+      <td>Disetujui oleh<div class="garis">Pimpinan</div></td>
+      <td>Diterima oleh<div class="garis">{{ doc.employee_name }}</div></td>
+    </tr>
+  </table>
+
+  <div class="kaki">Dokumen ini dihasilkan sistem ERP HPY dan bersifat rahasia. Dicetak {{ tgl(frappe.utils.today()) }}.</div>
+</div>

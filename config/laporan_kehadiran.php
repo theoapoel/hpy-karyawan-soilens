@@ -21,6 +21,11 @@ return [
     // dan pengurutan tidak memanggil ERP HPY berulang kali.
     'cache_detik' => (int) env('LAPORAN_KEHADIRAN_CACHE', 120),
 
+    // Store cache untuk laporan berukuran besar. Laporan sebulan penuh bisa
+    // melebihi `max_allowed_packet` MySQL (bawaan XAMPP 1 MB), sehingga store
+    // `database` gagal menyimpannya; `file` tidak punya batas tersebut.
+    'cache_store' => env('LAPORAN_KEHADIRAN_CACHE_STORE', 'file'),
+
     // Jumlah baris karyawan per halaman pada tampilan matriks.
     'per_halaman' => 25,
 

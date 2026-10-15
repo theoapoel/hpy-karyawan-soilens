@@ -36,6 +36,7 @@ class AttendanceController extends Controller
             'tahun' => ['required', 'integer', 'between:2000,2100'],
             'karyawan' => ['nullable', 'string', 'max:140'],
             'departemen' => ['nullable', 'string', 'max:140'],
+            'sumber' => ['nullable', 'in:mesin,selain'],
         ]);
 
         $pengguna = $request->user();
@@ -49,7 +50,7 @@ class AttendanceController extends Controller
         }
 
         try {
-            $hasil = $laporan->tercache((int) $data['tahun'], (int) $data['bulan'], $target ?: null, $departemen ?: null);
+            $hasil = $laporan->tercache((int) $data['tahun'], (int) $data['bulan'], $target ?: null, $departemen ?: null, $data['sumber'] ?? null);
         } catch (ErpException $e) {
             return back()->with('error', 'Laporan tidak dapat diunduh: '.$e->getMessage());
         }

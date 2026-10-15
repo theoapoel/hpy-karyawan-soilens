@@ -3,7 +3,6 @@
 namespace App\Services\Erp;
 
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 
 /**
  * Laporan karyawan yang bekerja pada hari libur
@@ -39,12 +38,12 @@ class KerjaHariLiburService
 
         return $ttl === 0
             ? $this->susun($dari, $sampai, $employeeId, $department)
-            : Cache::remember($this->kunci($dari, $sampai, $employeeId, $department), $ttl, fn () => $this->susun($dari, $sampai, $employeeId, $department));
+            : LaporanKehadiranService::cacheLaporan()->remember($this->kunci($dari, $sampai, $employeeId, $department), $ttl, fn () => $this->susun($dari, $sampai, $employeeId, $department));
     }
 
     public function lupakan(Carbon $dari, Carbon $sampai, ?string $employeeId = null, ?string $department = null): void
     {
-        Cache::forget($this->kunci($dari, $sampai, $employeeId, $department));
+        LaporanKehadiranService::cacheLaporan()->forget($this->kunci($dari, $sampai, $employeeId, $department));
 
         foreach (range((int) $dari->year, (int) $sampai->year) as $tahun) {
             $this->petaLibur->lupakan($tahun);

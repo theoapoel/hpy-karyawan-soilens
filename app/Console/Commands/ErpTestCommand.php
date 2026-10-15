@@ -27,8 +27,8 @@ class ErpTestCommand extends Command
         $this->line('Kunci API      : '.($erp->hasApiKey() ? 'tersedia' : 'belum diisi'));
         $this->newLine();
 
-        $usr = $this->option('usr');
-        $pwd = $this->option('pwd');
+        $usr = $this->option('usr') ?: config('erp.user');
+        $pwd = $this->option('pwd') ?: config('erp.password');
 
         try {
             if ($usr && $pwd) {

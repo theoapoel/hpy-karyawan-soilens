@@ -10,47 +10,70 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
 /**
- * Import data mesin absensi ZKTeco dari file Excel:
- * - file users     : export tabel USERINFO   (USERID, Badgenumber, Name, privilege)
- * - file checkinout: export tabel CHECKINOUT (USERID, CHECKTIME, CHECKTYPE, SENSORID, sn)
+ * Import data mesin absensi ZKTeco.
+ *
+ * File karyawan (Excel):
+ * - export tabel USERINFO   : USERID, Badgenumber, Name, privilege
+ * - daftar manual HR        : KODE, NAMA, KETERANGAN ("out" = sudah keluar)
+ *
+ * File log tap:
+ * - export tabel CHECKINOUT (Excel): USERID, CHECKTIME, CHECKTYPE, SENSORID, sn
+ * - attlog.dat dari USB mesin (tab): PIN, waktu, status, verify, workcode, reserved
  *
  * Rekap harian: tap pertama = check_in, tap terakhir = check_out.
  * CHECKTYPE dari mesin diabaikan karena umumnya tidak akurat.
  */
 class AbsensiImportService
 {
+    /** Nama kolom alternatif → nama kolom baku. */
+    private const ALIAS_KOLOM = [
+        'KODE' => 'USERID', 'PIN' => 'USERID', 'ID' => 'USERID', 'NO' => 'USERID',
+        'NAMA' => 'NAME', 'NAMA KARYAWAN' => 'NAME',
+        'KETERANGAN' => 'REMARK', 'CATATAN' => 'REMARK',
+        'WAKTU' => 'CHECKTIME', 'TIME' => 'CHECKTIME',
+    ];
+
     /** @return array{imported: int} */
     public function importUsers(string $path): array
     {
         $jumlah = 0;
 
         foreach ($this->bacaExcel($path) as $row) {
-            if (! isset($row['USERID'], $row['NAME'])) {
+            if (! isset($row['USERID'], $row['NAME']) || ! is_numeric($row['USERID']) || trim((string) $row['NAME']) === '') {
                 continue;
             }
 
-            FingerprintEmployee::updateOrCreate(
-                ['machine_userid' => (int) $row['USERID']],
-                [
-                    'badge_number' => trim((string) ($row['BADGENUMBER'] ?? '')),
-                    'name' => trim((string) $row['NAME']),
-                    'privilege' => (int) ($row['PRIVILEGE'] ?? 0),
-                ],
-            );
+            $keterangan = trim((string) ($row['REMARK'] ?? '')) ?: null;
+            $badge = trim((string) ($row['BADGENUMBER'] ?? '')) ?: (string) (int) $row['USERID'];
+
+            $data = [
+                'badge_number' => $badge,
+                'name' => trim((string) $row['NAME']),
+                'privilege' => (int) ($row['PRIVILEGE'] ?? 0),
+                'keterangan' => $keterangan,
+                'aktif' => ! preg_match('/\b(out|keluar|resign)\b/i', (string) $keterangan),
+            ];
+
+            FingerprintEmployee::updateOrCreate(['machine_userid' => (int) $row['USERID']], $data);
             $jumlah++;
         }
 
         return ['imported' => $jumlah];
     }
 
-    /** @return array{new: int, duplicate: int, skipped: int} */
-    public function importLogs(string $path): array
+    /**
+     * @param  string|null  $namaAsli  Nama file asli (untuk deteksi jenis dan nomor seri mesin dari "SN_attlog.dat")
+     * @return array{new: int, duplicate: int, skipped: int, machine_sn: ?string}
+     */
+    public function importLogs(string $path, ?string $namaAsli = null): array
     {
         $baru = 0;
         $duplikat = 0;
         $dilewati = 0;
+        $sn = $this->nomorSeriDariNama($namaAsli ?: $path);
+        $pinTerlihat = [];
 
-        foreach ($this->bacaExcel($path) as $row) {
+        foreach ($this->bacaBaris($path, $namaAsli) as $row) {
             if (! isset($row['USERID'], $row['CHECKTIME'])) {
                 continue;
             }
@@ -67,14 +90,28 @@ class AbsensiImportService
                 [
                     'check_type' => $row['CHECKTYPE'] ?? null,
                     'sensor_id' => isset($row['SENSORID']) ? (string) $row['SENSORID'] : null,
-                    'machine_sn' => isset($row['SN']) ? (string) $row['SN'] : null,
+                    'machine_sn' => isset($row['SN']) && $row['SN'] !== null ? (string) $row['SN'] : $sn,
                 ],
             );
 
             $log->wasRecentlyCreated ? $baru++ : $duplikat++;
+            $pinTerlihat[(int) $row['USERID']] = true;
         }
 
-        return ['new' => $baru, 'duplicate' => $duplikat, 'skipped' => $dilewati];
+        // Catat nomor seri mesin pada karyawan yang tap di mesin ini.
+        if ($sn && $pinTerlihat) {
+            FingerprintEmployee::whereIn('machine_userid', array_keys($pinTerlihat))
+                ->whereNull('machine_sn')
+                ->update(['machine_sn' => $sn]);
+        }
+
+        return ['new' => $baru, 'duplicate' => $duplikat, 'skipped' => $dilewati, 'machine_sn' => $sn];
+    }
+
+    /** Nomor seri mesin dari nama file ekspor USB ZKTeco, mis. "CPAK233660226_attlog.dat". */
+    public function nomorSeriDariNama(string $nama): ?string
+    {
+        return preg_match('/^([A-Za-z0-9]{6,})_attlog/i', basename($nama), $m) ? strtoupper($m[1]) : null;
     }
 
     /**
@@ -94,7 +131,7 @@ class AbsensiImportService
                 $bersih = [];
                 foreach ($logs as $log) {
                     $terakhir = end($bersih);
-                    if (! $terakhir || $log->check_time->diffInSeconds($terakhir->check_time) > $dedupDetik) {
+                    if (! $terakhir || abs($log->check_time->diffInSeconds($terakhir->check_time)) > $dedupDetik) {
                         $bersih[] = $log;
                     }
                 }
@@ -126,7 +163,7 @@ class AbsensiImportService
      */
     public function preview(string $path, int $maksBaris = 10): array
     {
-        $baris = $this->bacaExcel($path);
+        $baris = $this->bacaBaris($path);
 
         $rows = array_map(function (array $row) {
             if (array_key_exists('CHECKTIME', $row)) {
@@ -140,6 +177,61 @@ class AbsensiImportService
         return ['total' => count($baris), 'rows' => $rows];
     }
 
+    /** Pilih pembaca sesuai jenis file: Excel atau attlog.dat mesin. */
+    private function bacaBaris(string $path, ?string $namaAsli = null): array
+    {
+        return $this->adalahAttlog($path, $namaAsli) ? $this->bacaAttlog($path) : $this->bacaExcel($path);
+    }
+
+    /** attlog.dat = teks tab-separated tanpa header; Excel = berkas zip/biner. */
+    public function adalahAttlog(string $path, ?string $namaAsli = null): bool
+    {
+        $ekstensi = strtolower(pathinfo($namaAsli ?: $path, PATHINFO_EXTENSION));
+
+        if (in_array($ekstensi, ['dat', 'txt', 'csv'], true)) {
+            return true;
+        }
+
+        if (in_array($ekstensi, ['xlsx', 'xls'], true) || ! is_file($path)) {
+            return false;
+        }
+
+        $awal = (string) file_get_contents($path, false, null, 0, 64);
+
+        return $awal !== '' && ! str_starts_with($awal, 'PK') && ! str_starts_with($awal, "\xD0\xCF");
+    }
+
+    /**
+     * Baca attlog.dat: "PIN<TAB>YYYY-mm-dd HH:ii:ss<TAB>status<TAB>verify<TAB>workcode<TAB>reserved".
+     * Dikembalikan dengan nama kolom yang sama seperti export CHECKINOUT.
+     */
+    private function bacaAttlog(string $path): array
+    {
+        if (! is_file($path)) {
+            throw new \RuntimeException("File tidak ditemukan: {$path}");
+        }
+
+        $hasil = [];
+
+        foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $baris) {
+            $kolom = preg_split('/\t+|\s{2,}/', trim($baris));
+
+            if (count($kolom) < 2 || ! is_numeric($kolom[0])) {
+                continue;
+            }
+
+            $hasil[] = [
+                'USERID' => (int) $kolom[0],
+                'CHECKTIME' => trim($kolom[1]),
+                'CHECKTYPE' => isset($kolom[2]) ? (string) $kolom[2] : null,
+                'SENSORID' => isset($kolom[3]) ? (string) $kolom[3] : null,
+                'SN' => null,
+            ];
+        }
+
+        return $hasil;
+    }
+
     /** Baca sheet pertama sebagai array asosiatif berdasarkan baris header. */
     private function bacaExcel(string $path): array
     {
@@ -149,7 +241,11 @@ class AbsensiImportService
 
         $sheet = IOFactory::load($path)->getActiveSheet();
         $rows = $sheet->toArray(null, false, false, false);
-        $header = array_map(fn ($h) => strtoupper(trim((string) $h)), array_shift($rows));
+        $header = array_map(function ($h) {
+            $h = strtoupper(trim((string) $h));
+
+            return self::ALIAS_KOLOM[$h] ?? $h;
+        }, array_shift($rows));
 
         $hasil = [];
         foreach ($rows as $row) {

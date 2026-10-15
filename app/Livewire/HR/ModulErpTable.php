@@ -45,6 +45,10 @@ class ModulErpTable extends Component
             $this->lingkup = 'semua';
         } elseif (! auth()->user()->bolehLihatSemua()) {
             $this->lingkup = 'saya';
+        } elseif (! request()->has('lingkup')) {
+            // Pengguna HR langsung melihat seluruh karyawan (akun HR/Administrator
+            // sering tidak tertaut ke data karyawan, sehingga "Milik saya" kosong).
+            $this->lingkup = $konfig['lingkup_bawaan'] ?? 'semua';
         }
 
         // Muat data langsung pada render pertama (dipakai panduan/screenshot).

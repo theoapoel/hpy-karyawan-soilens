@@ -18,6 +18,7 @@ class LaporanKehadiranService
     public const FIELD = [
         'name', 'employee', 'employee_name', 'attendance_date', 'status', 'leave_type', 'shift',
         'working_hours', 'in_time', 'out_time', 'late_entry', 'early_exit', 'department', 'docstatus',
+        'sumber_absensi',
     ];
 
     public const FIELD_KARYAWAN = [
@@ -63,36 +64,62 @@ class LaporanKehadiranService
      |-------------------------------------------------------------------- */
 
     /** Laporan dari cache; disusun ulang bila belum ada atau sudah kedaluwarsa. */
-    public function tercache(int $tahun, int $bulan, ?string $employeeId = null, ?string $department = null): array
+    public function tercache(int $tahun, int $bulan, ?string $employeeId = null, ?string $department = null, ?string $sumber = null): array
     {
         $ttl = max(0, (int) config('laporan_kehadiran.cache_detik', 120));
+        $sumber = self::normalkanSumber($sumber);
 
         if ($ttl === 0) {
-            return $this->susun($tahun, $bulan, $employeeId, $department);
+            return $this->susun($tahun, $bulan, $employeeId, $department, $sumber);
         }
 
-        return Cache::remember(
-            $this->kunciCache($tahun, $bulan, $employeeId, $department),
+        return static::cacheLaporan()->remember(
+            $this->kunciCache($tahun, $bulan, $employeeId, $department, $sumber),
             $ttl,
-            fn () => $this->susun($tahun, $bulan, $employeeId, $department),
+            fn () => $this->susun($tahun, $bulan, $employeeId, $department, $sumber),
         );
     }
 
     /** Buang laporan dari cache agar pemuatan berikutnya membaca ulang ERP HPY. */
-    public function lupakan(int $tahun, int $bulan, ?string $employeeId = null, ?string $department = null): void
+    public function lupakan(int $tahun, int $bulan, ?string $employeeId = null, ?string $department = null, ?string $sumber = null): void
     {
-        Cache::forget($this->kunciCache($tahun, $bulan, $employeeId, $department));
+        static::cacheLaporan()->forget($this->kunciCache($tahun, $bulan, $employeeId, $department, self::normalkanSumber($sumber)));
     }
 
-    protected function kunciCache(int $tahun, int $bulan, ?string $employeeId, ?string $department): string
+    /** Nilai penyaring sumber: null (semua), 'mesin', atau 'selain'. */
+    public static function normalkanSumber(?string $sumber): ?string
+    {
+        return in_array($sumber, ['mesin', 'selain'], true) ? $sumber : null;
+    }
+
+    /** Pilihan penyaring sumber untuk tampilan. */
+    public const SUMBER = [
+        '' => 'Semua sumber',
+        'mesin' => 'Mesin fingerprint',
+        'selain' => 'Selain mesin (HP / manual)',
+    ];
+
+    public const SUMBER_MESIN = 'Mesin Fingerprint';
+
+    /**
+     * Store cache untuk laporan besar. Laporan sebulan penuh bisa melebihi
+     * `max_allowed_packet` MySQL, jadi jangan disimpan di store `database`.
+     */
+    public static function cacheLaporan(): \Illuminate\Contracts\Cache\Repository
+    {
+        return Cache::store(config('laporan_kehadiran.cache_store', 'file'));
+    }
+
+    protected function kunciCache(int $tahun, int $bulan, ?string $employeeId, ?string $department, ?string $sumber = null): string
     {
         return sprintf(
-            'laporan-kehadiran:v1:%s:%04d-%02d:%s:%s',
+            'laporan-kehadiran:v3:%s:%04d-%02d:%s:%s:%s',
             auth()->id() ?? 'sistem',
             $tahun,
             $bulan,
             $employeeId ?: '*',
             $department ? sha1($department) : '*',
+            $sumber ?: '*',
         );
     }
 
@@ -108,20 +135,37 @@ class LaporanKehadiranService
      *     filter: array, hari: array, baris: array, harian: array, rekap: array, jenis_cuti: array
      * }
      */
-    public function susun(int $tahun, int $bulan, ?string $employeeId = null, ?string $department = null): array
+    public function susun(int $tahun, int $bulan, ?string $employeeId = null, ?string $department = null, ?string $sumber = null): array
     {
         $awal = Carbon::create($tahun, $bulan, 1)->startOfDay();
         $akhir = $awal->copy()->endOfMonth()->startOfDay();
+        $sumber = self::normalkanSumber($sumber);
 
         $peta = $this->petaLibur->tahun($tahun);
         $hari = $this->susunHari($awal, $akhir, $peta);
         $karyawan = $this->ambilKaryawan($employeeId, $department);
         $catatan = $this->ambilKehadiran($awal, $akhir, $employeeId);
 
+        // Penyaring sumber: hanya catatan dari mesin fingerprint, atau hanya yang bukan dari mesin.
+        if ($sumber) {
+            $catatan = array_values(array_filter($catatan, function ($c) use ($sumber) {
+                $dariMesin = ($c['sumber_absensi'] ?? '') === self::SUMBER_MESIN;
+
+                return $sumber === 'mesin' ? $dariMesin : ! $dariMesin;
+            }));
+        }
+
         // Karyawan yang punya catatan tetapi tidak lagi aktif (mis. keluar di tengah bulan)
         // tetap ditampilkan selama tidak ada penyaring departemen.
         if (! $employeeId && ! $department) {
             $karyawan = $this->lengkapiKaryawanDariCatatan($karyawan, $catatan);
+        }
+
+        // Dengan penyaring sumber, tampilkan hanya karyawan yang punya catatan dari sumber itu
+        // (kecuali laporan satu karyawan, yang tetap ditampilkan walau kosong).
+        if ($sumber && ! $employeeId) {
+            $punya = array_flip(array_unique(array_column($catatan, 'employee')));
+            $karyawan = array_values(array_filter($karyawan, fn ($k) => isset($punya[$k['name']])));
         }
 
         $petaCatatan = [];
@@ -153,7 +197,7 @@ class LaporanKehadiranService
             'awal' => $awal->toDateString(),
             'akhir' => $akhir->toDateString(),
             'dibuat' => now()->translatedFormat('d F Y H:i'),
-            'filter' => ['employee' => $employeeId, 'department' => $department],
+            'filter' => ['employee' => $employeeId, 'department' => $department, 'sumber' => $sumber],
             'hari' => $hari,
             'baris' => $baris,
             'harian' => $harian,
@@ -227,6 +271,7 @@ class LaporanKehadiranService
                     'jenis_cuti' => ! empty($c['leave_type']) ? $c['leave_type'] : null,
                     'shift' => ! empty($c['shift']) ? $c['shift'] : null,
                     'nomor' => $c['name'] ?? null,
+                    'sumber' => ! empty($c['sumber_absensi']) ? $c['sumber_absensi'] : null,
                     'keterangan' => $liburKaryawan ? 'Bekerja pada hari libur: '.$keteranganLibur : null,
                     'hari_libur' => $liburKaryawan !== null,
                 ];
@@ -259,6 +304,7 @@ class LaporanKehadiranService
                     'jenis_cuti' => null,
                     'shift' => null,
                     'nomor' => null,
+                    'sumber' => null,
                     'keterangan' => $liburKaryawan ? $keteranganLibur : null,
                     'hari_libur' => $liburKaryawan !== null,
                 ];

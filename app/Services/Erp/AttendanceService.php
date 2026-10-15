@@ -96,6 +96,24 @@ class AttendanceService
         return $hasil;
     }
 
+    /**
+     * Ringkasan status kehadiran dari awal bulan berjalan sampai hari ini,
+     * untuk donut ringkasan pada Dashboard HR.
+     */
+    public function ringkasanBulanIni(?string $employeeId = null): array
+    {
+        $dari = now()->startOfMonth();
+        $data = collect($this->rentang($dari, now(), $employeeId));
+
+        return [
+            'periode' => now()->translatedFormat('F Y'),
+            'hadir' => $data->whereIn('status', ['Present', 'Work From Home'])->count(),
+            'setengah_hari' => $data->where('status', 'Half Day')->count(),
+            'cuti' => $data->where('status', 'On Leave')->count(),
+            'absen' => $data->where('status', 'Absent')->count(),
+        ];
+    }
+
     /** Label bahasa Indonesia untuk sebuah status. */
     public static function label(?string $status): string
     {

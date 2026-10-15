@@ -13,7 +13,10 @@ class CheckinService
         'name', 'employee', 'employee_name', 'log_type', 'time', 'device_id', 'attendance',
     ];
 
-    public function __construct(protected ErpAuthService $auth) {}
+    public function __construct(
+        protected ErpAuthService $auth,
+        protected PetaLiburService $petaLibur,
+    ) {}
 
     protected function erp(): ErpClient
     {
@@ -88,14 +91,16 @@ class CheckinService
         return strtoupper($hariIni[0]['log_type'] ?? '') === 'OUT' ? 'pulang' : 'masuk';
     }
 
-    /** Jumlah karyawan yang sudah absen masuk hari ini. */
-    public function jumlahHadirHariIni(): int
+    /** Jumlah karyawan yang sudah absen masuk pada suatu tanggal (default hari ini). */
+    public function jumlahHadirHariIni(?Carbon $tanggal = null): int
     {
+        $tanggal ??= now();
+
         $data = $this->erp()->getResource(
             'Employee Checkin',
             [
                 ['log_type', '=', 'IN'],
-                ['time', 'between', [now()->startOfDay()->format('Y-m-d H:i:s'), now()->endOfDay()->format('Y-m-d H:i:s')]],
+                ['time', 'between', [$tanggal->copy()->startOfDay()->format('Y-m-d H:i:s'), $tanggal->copy()->endOfDay()->format('Y-m-d H:i:s')]],
             ],
             ['employee'],
             1000,
@@ -104,14 +109,95 @@ class CheckinService
         return collect($data)->pluck('employee')->unique()->count();
     }
 
-    /** Jumlah karyawan yang absen masuk melewati batas jam kerja. */
-    public function jumlahTerlambatHariIni(string $batasJam = '08:00:00'): int
+    /**
+     * Karyawan aktif yang belum absen masuk pada suatu tanggal (default hari ini).
+     * Karyawan yang libur menurut Holiday List-nya atau sedang cuti disetujui
+     * dikecualikan dari daftar dan hanya dihitung jumlahnya.
+     *
+     * @return array{daftar: array, aktif: int, sudah: int, libur: int, cuti: int}
+     */
+    public function belumAbsenMasuk(?Carbon $tanggal = null): array
     {
+        $tanggal ??= now();
+        $hari = $tanggal->toDateString();
+
+        $aktif = $this->erp()->getResource(
+            'Employee',
+            [['status', '=', 'Active']],
+            ['name', 'employee_name', 'department', 'designation', 'image', 'holiday_list', 'company'],
+            1000,
+            0,
+            'employee_name asc',
+        );
+
+        $sudah = collect($this->erp()->getResource(
+            'Employee Checkin',
+            [
+                ['log_type', '=', 'IN'],
+                ['time', 'between', [$tanggal->copy()->startOfDay()->format('Y-m-d H:i:s'), $tanggal->copy()->endOfDay()->format('Y-m-d H:i:s')]],
+            ],
+            ['employee'],
+            1000,
+        ))->pluck('employee')->unique()->flip();
+
+        // Filter sama dengan LeaveService::jumlahCutiPada agar angkanya konsisten dengan kartu "Cuti Hari Ini".
+        $cuti = collect($this->erp()->getResource(
+            'Leave Application',
+            [['status', '=', 'Approved'], ['from_date', '<=', $hari], ['to_date', '>=', $hari]],
+            ['employee'],
+            1000,
+        ))->pluck('employee')->unique()->flip();
+
+        $peta = $this->petaLibur->tahun($tanggal->year);
+        $daftar = [];
+        $jumlahLibur = 0;
+        $jumlahCuti = 0;
+
+        foreach ($aktif as $k) {
+            if (isset($sudah[$k['name']])) {
+                continue;
+            }
+
+            if ($this->petaLibur->libur($peta, $k['holiday_list'] ?? null, $k['company'] ?? null, $hari)) {
+                $jumlahLibur++;
+
+                continue;
+            }
+
+            if (isset($cuti[$k['name']])) {
+                $jumlahCuti++;
+
+                continue;
+            }
+
+            $daftar[] = [
+                'id' => $k['name'],
+                'nama' => $k['employee_name'] ?: $k['name'],
+                'departemen' => $k['department'] ?: null,
+                'jabatan' => $k['designation'] ?: null,
+                'foto' => $k['image'] ?: null,
+            ];
+        }
+
+        return [
+            'daftar' => $daftar,
+            'aktif' => count($aktif),
+            'sudah' => $sudah->count(),
+            'libur' => $jumlahLibur,
+            'cuti' => $jumlahCuti,
+        ];
+    }
+
+    /** Jumlah karyawan yang absen masuk melewati batas jam kerja pada suatu tanggal (default hari ini). */
+    public function jumlahTerlambatHariIni(string $batasJam = '08:00:00', ?Carbon $tanggal = null): int
+    {
+        $tanggal ??= now();
+
         $data = $this->erp()->getResource(
             'Employee Checkin',
             [
                 ['log_type', '=', 'IN'],
-                ['time', 'between', [now()->startOfDay()->format('Y-m-d H:i:s'), now()->endOfDay()->format('Y-m-d H:i:s')]],
+                ['time', 'between', [$tanggal->copy()->startOfDay()->format('Y-m-d H:i:s'), $tanggal->copy()->endOfDay()->format('Y-m-d H:i:s')]],
             ],
             ['employee', 'time'],
             1000,

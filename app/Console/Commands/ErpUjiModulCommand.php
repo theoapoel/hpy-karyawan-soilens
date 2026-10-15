@@ -82,6 +82,18 @@ class ErpUjiModulCommand extends Command
 
         $this->uji('Slip gaji: daftar', fn () => count(app(SalarySlipService::class)->daftar($pengguna->employee_id)).' slip');
 
+        // Modul payroll generik: cukup pastikan daftar tiap doctype terbaca.
+        foreach (config('modul_erp.grup.payroll.modul', []) as $slug) {
+            $konfig = \App\Services\Erp\ModulErpService::konfigurasi($slug);
+            $this->uji('Payroll: '.$konfig['label'], fn () => $this->ringkas(app(\App\Services\Erp\ModulErpService::class)->daftar($konfig, [], 1, 5)));
+        }
+
+        $this->uji('Payroll: pengaturan (Payroll Settings)', function () use ($auth) {
+            $p = $auth->klien()->getDocument('Payroll Settings', 'Payroll Settings');
+
+            return 'dasar perhitungan: '.($p['payroll_based_on'] ?? '?');
+        });
+
         $this->uji('Hari libur: tahun berjalan', fn () => count(app(HolidayService::class)->tahunan((int) now()->year)).' hari libur');
         $this->uji('Hari libur: 2024', fn () => count(app(HolidayService::class)->tahunan(2024)).' hari libur');
         $this->uji('Hari libur: berikutnya', function () {

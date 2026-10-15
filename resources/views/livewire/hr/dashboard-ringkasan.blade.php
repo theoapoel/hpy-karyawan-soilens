@@ -14,16 +14,21 @@
         <x-stat-card label="Hadir Hari Ini" color="success"
                      :value="$siap ? number_format($hadirHariIni, 0, ',', '.') : '…'"
                      caption="Berdasarkan absensi masuk"
+                     :trend="$siap ? $trenHadir : null"
                      icon="M5 13l4 4L19 7" />
 
         <x-stat-card label="Cuti Hari Ini" color="secondary"
                      :value="$siap ? number_format($cutiHariIni, 0, ',', '.') : '…'"
                      caption="Pengajuan disetujui"
+                     :trend="$siap ? $trenCuti : null"
+                     trend-invert
                      icon="M8 3v4M16 3v4M3 9h18M4 5h16v16H4z" />
 
         <x-stat-card label="Terlambat Hari Ini" color="warning"
                      :value="$siap ? number_format($terlambatHariIni, 0, ',', '.') : '…'"
                      caption="Absen masuk setelah 08.00"
+                     :trend="$siap ? $trenTerlambat : null"
+                     trend-invert
                      icon="M12 8v4l3 2M12 21a9 9 0 110-18 9 9 0 010 18z" />
     </div>
 

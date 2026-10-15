@@ -6,19 +6,19 @@ use App\Models\Attendance;
 use App\Models\AttendanceLog;
 use App\Models\FingerprintEmployee;
 use App\Services\AbsensiImportService;
+use App\Services\KirimAbsensiService;
+use App\Services\PemetaanAbsensiService;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 /**
- * Form upload file Excel dari mesin absensi (USERINFO & CHECKINOUT).
- * Hanya untuk peran HR.
+ * Form upload file mesin absensi (daftar karyawan Excel, log tap Excel/attlog.dat)
+ * dan pemetaan PIN mesin ke Employee ERP HPY. Hanya untuk peran HR.
  */
 class ImportAbsensi extends Component
 {
     use WithFileUploads;
-
-    public ?TemporaryUploadedFile $fileUsers = null;
 
     public ?TemporaryUploadedFile $fileCheckinout = null;
 
@@ -26,39 +26,161 @@ class ImportAbsensi extends Component
     public array $hasil = [];
 
     /** Preview isi file terpilih: ['total' => int, 'rows' => [...]] per jenis file. */
-    public array $previewUsers = [];
-
     public array $previewCheckinout = [];
 
     public ?string $galat = null;
 
+    /** Pemetaan PIN → Employee ERP yang sedang diedit: [id fingerprint_employee => erp_employee]. */
+    public array $peta = [];
+
+    /** Hasil pemetaan otomatis terakhir. */
+    public array $hasilPeta = [];
+
+    /** Tampilkan hanya yang belum dipetakan. */
+    public bool $hanyaBelum = false;
+
+    /** Buka daftar PIN + pemetaan manual di langkah 1. */
+    public bool $tampilkanPemetaan = false;
+
+    /** Hasil pengiriman rekap ke Attendance ERP terakhir. */
+    public array $hasilKirim = [];
+
+    /** Pratinjau sebelum kirim ke ERP (kosong = belum dipratinjau). */
+    public array $pratinjauKirim = [];
+
+    /** Pratinjau sebelum sinkron karyawan dari ERP. */
+    public array $pratinjauSinkron = [];
+
     public function mount(): void
     {
         abort_unless(auth()->user()?->bolehLihatSemua(), 403);
+        $this->muatPeta();
     }
 
     protected function rules(): array
     {
         return [
-            'fileUsers' => ['nullable', 'file', 'mimes:xlsx,xls', 'max:10240'],
-            'fileCheckinout' => ['nullable', 'file', 'mimes:xlsx,xls', 'max:10240'],
+            'fileCheckinout' => ['nullable', 'file', 'extensions:xlsx,xls,dat,txt', 'max:10240'],
         ];
     }
 
     protected function messages(): array
     {
         return [
-            'fileUsers.mimes' => 'File users harus berformat .xlsx atau .xls.',
-            'fileCheckinout.mimes' => 'File checkin-out harus berformat .xlsx atau .xls.',
-            'fileUsers.max' => 'Ukuran file users maksimal 10 MB.',
-            'fileCheckinout.max' => 'Ukuran file checkin-out maksimal 10 MB.',
+            'fileCheckinout.extensions' => 'File log tap harus berformat .xlsx, .xls, atau .dat.',
+            'fileCheckinout.max' => 'Ukuran file log tap maksimal 10 MB.',
         ];
     }
 
-    public function updatedFileUsers(): void
+    /* ---------------------------------------------------------------------
+     | Kirim rekap harian → Attendance ERP
+     |-------------------------------------------------------------------- */
+
+    public function pratinjauKirim(KirimAbsensiService $kirim): void
     {
-        $this->hasil = [];
-        $this->previewUsers = $this->buatPreview('fileUsers', ['USERID', 'BADGENUMBER', 'NAME', 'PRIVILEGE']);
+        $this->galat = null;
+        $this->hasilKirim = [];
+
+        try {
+            $this->pratinjauKirim = $kirim->pratinjau();
+        } catch (\Throwable $e) {
+            $this->galat = 'Pratinjau gagal: '.$e->getMessage();
+        }
+    }
+
+    public function batalPratinjau(): void
+    {
+        $this->reset(['pratinjauKirim', 'pratinjauSinkron']);
+    }
+
+    public function kirimKeErp(KirimAbsensiService $kirim): void
+    {
+        $this->galat = null;
+        $this->hasilKirim = [];
+        $this->pratinjauKirim = [];
+
+        try {
+            $this->hasilKirim = $kirim->kirim();
+            $this->dispatch('toast', type: 'success', message: "{$this->hasilKirim['dikirim']} Attendance dikirim ke ERP.");
+        } catch (\Throwable $e) {
+            $this->galat = 'Pengiriman ke ERP gagal: '.$e->getMessage();
+        }
+    }
+
+    /* ---------------------------------------------------------------------
+     | Pemetaan PIN mesin → Employee ERP
+     |-------------------------------------------------------------------- */
+
+    private function muatPeta(): void
+    {
+        $this->peta = FingerprintEmployee::pluck('erp_employee', 'id')
+            ->map(fn ($v) => (string) $v)
+            ->all();
+    }
+
+    /** Pratinjau Employee ERP ber-ID mesin sebelum ditarik ke tabel lokal. */
+    public function pratinjauSinkron(PemetaanAbsensiService $pemetaan): void
+    {
+        $this->galat = null;
+        $this->hasilPeta = [];
+
+        try {
+            $this->pratinjauSinkron = $pemetaan->pratinjauSinkron();
+        } catch (\Throwable $e) {
+            $this->galat = 'Pratinjau sinkron gagal: '.$e->getMessage();
+        }
+    }
+
+    /** Tarik karyawan mesin dari Employee ERP yang punya ID Mesin Absensi. */
+    public function sinkronDariErp(PemetaanAbsensiService $pemetaan): void
+    {
+        $this->galat = null;
+        $this->hasilPeta = [];
+        $this->pratinjauSinkron = [];
+
+        try {
+            $h = $pemetaan->sinkronDariErp();
+            $this->muatPeta();
+            $this->hasilPeta = ['sinkron' => $h, 'gagal' => array_map(fn ($b) => ['pin' => '-', 'nama' => 'ERP', 'pesan' => $b], $h['bentrok'])];
+            $this->dispatch('toast', type: 'success', message: "Sinkron ERP: {$h['baru']} PIN baru, {$h['diperbarui']} diperbarui.");
+        } catch (\Throwable $e) {
+            $this->galat = 'Sinkron dari ERP gagal: '.$e->getMessage();
+        }
+    }
+
+    public function petakanOtomatis(PemetaanAbsensiService $pemetaan): void
+    {
+        $this->galat = null;
+
+        try {
+            $this->hasilPeta = $pemetaan->petakanOtomatis();
+            $this->muatPeta();
+            $this->dispatch('toast', type: 'success', message: "{$this->hasilPeta['dipetakan']} PIN dipetakan otomatis.");
+        } catch (\Throwable $e) {
+            $this->galat = 'Pemetaan otomatis gagal: '.$e->getMessage();
+        }
+    }
+
+    /** Dipanggil saat pilihan Employee pada satu baris berubah. */
+    public function updatedPeta(mixed $nilai, string $id, PemetaanAbsensiService $pemetaan): void
+    {
+        $this->galat = null;
+        $fp = FingerprintEmployee::find((int) $id);
+
+        if (! $fp) {
+            return;
+        }
+
+        try {
+            $pemetaan->simpan($fp, $nilai ?: null);
+            $this->dispatch('toast', type: 'success', message: $nilai
+                ? "PIN {$fp->machine_userid} ({$fp->name}) dipetakan ke {$fp->fresh()->erp_employee_name}."
+                : "Pemetaan PIN {$fp->machine_userid} dilepas.");
+        } catch (\Throwable $e) {
+            $this->galat = $e->getMessage();
+        }
+
+        $this->muatPeta();
     }
 
     public function updatedFileCheckinout(): void
@@ -102,20 +224,15 @@ class ImportAbsensi extends Component
         $this->hasil = [];
         $this->validate();
 
-        if (! $this->fileUsers && ! $this->fileCheckinout) {
-            $this->galat = 'Pilih minimal satu file untuk diimport.';
+        if (! $this->fileCheckinout) {
+            $this->galat = 'Pilih file log tap untuk diimport.';
 
             return;
         }
 
         try {
-            if ($this->fileUsers) {
-                $hasil = $import->importUsers($this->fileUsers->getRealPath());
-                $this->hasil['users'] = $hasil['imported'];
-            }
-
             if ($this->fileCheckinout) {
-                $hasil = $import->importLogs($this->fileCheckinout->getRealPath());
+                $hasil = $import->importLogs($this->fileCheckinout->getRealPath(), $this->fileCheckinout->getClientOriginalName());
                 $this->hasil['log_baru'] = $hasil['new'];
                 $this->hasil['log_duplikat'] = $hasil['duplicate'];
                 $this->hasil['log_tidak_valid'] = $hasil['skipped'];
@@ -124,19 +241,37 @@ class ImportAbsensi extends Component
                 $this->hasil['rekap'] = $rekap['days'];
             }
 
-            $this->reset(['fileUsers', 'fileCheckinout', 'previewUsers', 'previewCheckinout']);
+            $this->reset(['fileCheckinout', 'previewCheckinout']);
+            $this->muatPeta();
             $this->dispatch('toast', type: 'success', message: 'Import data mesin absensi selesai.');
         } catch (\Throwable $e) {
             $this->galat = 'Import gagal: '.$e->getMessage();
         }
     }
 
-    public function render()
+    public function render(PemetaanAbsensiService $pemetaan, KirimAbsensiService $kirim)
     {
+        $karyawanMesin = FingerprintEmployee::withCount('logs')
+            ->when($this->hanyaBelum || (! $this->tampilkanPemetaan && FingerprintEmployee::belumDipetakan()->where('aktif', true)->exists()), fn ($q) => $q->belumDipetakan()->where('aktif', true))
+            ->orderBy('machine_userid')
+            ->get();
+
+        try {
+            $employeeErp = $pemetaan->daftarEmployeeErp();
+        } catch (\Throwable $e) {
+            $employeeErp = [];
+            $this->galat ??= 'Daftar Employee ERP tidak bisa dimuat: '.$e->getMessage();
+        }
+
         return view('livewire.hr.import-absensi', [
             'totalKaryawan' => FingerprintEmployee::count(),
+            'totalBelumDipetakanAktif' => FingerprintEmployee::belumDipetakan()->where('aktif', true)->count(),
             'totalLog' => AttendanceLog::count(),
             'totalRekap' => Attendance::count(),
+            'tapTerakhir' => optional(AttendanceLog::max('check_time'), fn ($t) => \Illuminate\Support\Carbon::parse($t)->translatedFormat('d M Y H:i')),
+            'karyawanMesin' => $karyawanMesin,
+            'employeeErp' => $employeeErp,
+            'kirim' => $kirim->ringkasan(),
         ]);
     }
 }

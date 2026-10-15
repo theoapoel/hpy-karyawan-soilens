@@ -37,6 +37,7 @@
         <p class="text-xs text-dim">
             {{ $pengguna->company ?: config('app.name') }}
             @if ($laporan && $laporan['filter']['department']) &middot; Departemen {{ $laporan['filter']['department'] }} @endif
+            @if ($laporan && ($laporan['filter']['sumber'] ?? null)) &middot; {{ Laporan::SUMBER[$laporan['filter']['sumber']] }} @endif
             @if ($laporan && $laporan['filter']['employee'] && $barisHalaman) &middot; {{ $barisHalaman[0]['nama'] }} @endif
             &middot; Dicetak {{ now()->translatedFormat('d F Y H:i') }}
         </p>
@@ -95,6 +96,15 @@
                     <input id="lk-cari" type="search" wire:model.live.debounce.400ms="cari" class="form-input" placeholder="Nama, ID, departemen…">
                 </div>
             @endif
+
+            <div class="w-full sm:w-52">
+                <label class="form-label" for="lk-sumber">Sumber absensi</label>
+                <select id="lk-sumber" wire:model.live="sumber" class="form-select">
+                    @foreach (Laporan::SUMBER as $nilai => $label)
+                        <option value="{{ $nilai }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
 
             <div class="ml-auto flex flex-wrap items-end gap-2">
                 <div class="inline-flex rounded-lg border border-edge bg-surface-2 p-0.5" role="tablist" aria-label="Tampilan laporan">
@@ -286,6 +296,7 @@
                                                     'pulang_awal' => $sel['pulang_awal'],
                                                     'cuti' => $sel['jenis_cuti'],
                                                     'shift' => $sel['shift'],
+                                                    'sumber' => $sel['sumber'] ?? null,
                                                     'keterangan' => $sel['keterangan'],
                                                 ];
                                             @endphp
@@ -294,6 +305,7 @@
                                                 {{ $sel['kode'] }}
                                                 @if ($sel['terlambat'])<span class="tanda tanda-terlambat" aria-hidden="true"></span>@endif
                                                 @if ($sel['pulang_awal'])<span class="tanda tanda-awal" aria-hidden="true"></span>@endif
+                                                @if (($sel['sumber'] ?? null) === 'Mesin Fingerprint')<span class="tanda tanda-mesin" aria-hidden="true"></span>@endif
                                             </td>
                                         @endforeach
                                         <td class="total num">{{ $angka($b['total']['hadir'] + $b['total']['wfh'] + 0.5 * $b['total']['setengah'], ($b['total']['setengah'] % 2) ? 1 : 0) }}</td>
@@ -437,6 +449,7 @@
                     <span class="inline-flex items-center gap-1.5"><span class="sel legenda sel-akhir-pekan"></span> Akhir pekan</span>
                     <span class="inline-flex items-center gap-1.5"><span class="relative inline-block h-3 w-3 rounded border border-edge"><span class="tanda tanda-terlambat"></span></span> Terlambat</span>
                     <span class="inline-flex items-center gap-1.5"><span class="relative inline-block h-3 w-3 rounded border border-edge"><span class="tanda tanda-awal"></span></span> Pulang awal</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="relative inline-block h-3 w-3 rounded border border-edge"><span class="tanda tanda-mesin"></span></span> Dari mesin fingerprint</span>
                 </div>
             </div>
         </div>
@@ -514,6 +527,8 @@
                                             @if ($sel['jenis_cuti']) <span class="text-body">{{ $sel['jenis_cuti'] }}</span> @endif
                                             @if ($sel['keterangan']) <span class="text-dim">{{ $sel['keterangan'] }}</span> @endif
                                             @if ($sel['shift']) <span class="text-dim">&middot; {{ $sel['shift'] }}</span> @endif
+                                            @if (($sel['sumber'] ?? null) === 'Mesin Fingerprint') <span class="pill pill-mesin" title="Data dari mesin fingerprint">Mesin</span>
+                                            @elseif (! empty($sel['sumber'])) <span class="text-dim">&middot; {{ $sel['sumber'] }}</span> @endif
                                         </td>
                                     </tr>
                                 @endforeach
@@ -582,6 +597,8 @@
             #laporan-kehadiran .tanda { position: absolute; right: 3px; width: 5px; height: 5px; border-radius: 9999px; }
             #laporan-kehadiran .tanda-terlambat { top: 3px; background: rgb(var(--c-warning)); }
             #laporan-kehadiran .tanda-awal { bottom: 3px; background: rgb(var(--c-danger)); }
+            #laporan-kehadiran .tanda-mesin { left: 3px; bottom: 3px; right: auto; width: 4px; height: 4px; border-radius: 1px; background: rgb(var(--c-primary)); }
+            #laporan-kehadiran .pill-mesin { color: rgb(var(--c-primary)); background: rgb(var(--c-primary) / .12); }
             #laporan-kehadiran .urut { display: inline-flex; align-items: center; gap: 2px; text-transform: inherit; letter-spacing: inherit; }
             #laporan-kehadiran .urut:hover { color: rgb(var(--c-bright)); }
 
@@ -616,6 +633,7 @@
                         if (info.jam) baris.push(['Jam kerja', info.jam]);
                         if (info.cuti) baris.push(['Jenis cuti', info.cuti]);
                         if (info.shift) baris.push(['Shift', info.shift]);
+                        if (info.sumber) baris.push(['Sumber', info.sumber]);
 
                         const catatan = [];
                         if (info.terlambat) catatan.push('Terlambat masuk');

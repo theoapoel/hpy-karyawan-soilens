@@ -275,3 +275,34 @@ html.js:not(.m-ready) .m-stagger > * {
 @keyframes m-safety {
     to { opacity: 1; }
 }
+
+/* ── Panel brand halaman login (pola HPYRental / HPYERP) ──────────
+   Permukaan biru gelap tetap gelap di kedua tema; kanvas grafik dan
+   tiga KPI kaca di atasnya. Lihat partials/login-backdrop.blade.php. */
+.login-brand {
+    position: relative; height: 100%; min-height: 100vh; overflow: hidden; color: #fff;
+    background:
+        radial-gradient(820px 560px at 8% 0%, rgba(66, 133, 244, 0.35), transparent 62%),
+        radial-gradient(640px 480px at 100% 100%, rgba(52, 168, 83, 0.18), transparent 60%),
+        linear-gradient(165deg, #171a22 0%, #12151d 50%, #0f1218 100%);
+}
+.login-brand-chart { position: absolute; inset: 0; width: 100%; height: 100%; }
+.login-brand-content {
+    position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: space-between;
+    height: 100%; min-height: 100vh; padding: 56px 56px 72px;
+}
+.login-brand-kicker { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: #8ab4f8; margin-bottom: 14px; }
+.login-brand-title { font-size: 30px; line-height: 1.2; font-weight: 500; letter-spacing: -0.01em; max-width: 26ch; }
+.login-brand-sub { margin-top: 12px; font-size: 14px; color: rgba(255, 255, 255, 0.7); max-width: 48ch; }
+.login-brand-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 640px; }
+.login-brand-kpi {
+    padding: 14px 16px; border-radius: 12px; background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.10); backdrop-filter: blur(10px);
+}
+.login-brand-kpi-label { font-size: 11px; color: rgba(255, 255, 255, 0.6); }
+.login-brand-kpi-value { margin-top: 6px; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 18px; font-variant-numeric: tabular-nums; }
+.login-brand-kpi-delta { margin-top: 4px; font-size: 11px; color: #8ab4f8; }
+.login-brand-foot {
+    position: absolute; left: 56px; bottom: 24px; z-index: 1; font-size: 11px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: rgba(255, 255, 255, 0.35);
+}

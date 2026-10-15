@@ -21,3 +21,6 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Konfigurasi lokal Claude Code (path spesifik mesin)
+/.claude/

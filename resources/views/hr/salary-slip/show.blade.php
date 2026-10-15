@@ -10,7 +10,7 @@
 
 @section('content')
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <a href="{{ route('salary-slip.index') }}"
+        <a href="{{ route('modul.index', 'salary-slip') }}"
            class="inline-flex items-center gap-1 text-sm text-dim hover:text-primary">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" d="M15 18l-6-6 6-6"/>
@@ -18,12 +18,20 @@
             Kembali
         </a>
 
+        <div class="flex items-center gap-2">
+        <a href="{{ route('salary-slip.unduh', $slip['name']) }}?cetak=1" target="_blank" rel="noopener" class="btn-outline">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v7H6z"/>
+            </svg>
+            Cetak
+        </a>
         <a href="{{ route('salary-slip.unduh', $slip['name']) }}" class="btn-primary">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/>
             </svg>
             Unduh Slip Gaji
         </a>
+        </div>
     </div>
 
     <div class="grid gap-4 lg:grid-cols-3">

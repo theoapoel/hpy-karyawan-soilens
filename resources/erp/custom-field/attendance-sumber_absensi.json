@@ -1,0 +1,13 @@
+{
+    "doctype": "Custom Field",
+    "dt": "Attendance",
+    "fieldname": "sumber_absensi",
+    "label": "Sumber Absensi",
+    "fieldtype": "Select",
+    "options": "\nMesin Fingerprint\nAbsensi HP\nManual",
+    "insert_after": "early_exit",
+    "allow_on_submit": 1,
+    "in_standard_filter": 1,
+    "in_list_view": 1,
+    "description": "Asal data kehadiran: mesin fingerprint (import portal), form Absensi HP, atau input manual"
+}

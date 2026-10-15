@@ -5,6 +5,7 @@ namespace App\Livewire\HR;
 use App\Exceptions\ErpException;
 use App\Services\Erp\LeaveAllocationService;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -129,6 +130,7 @@ class LeaveAllocationTable extends Component
         $this->dibuka = $this->dibuka === $nomor ? null : $nomor;
     }
 
+    #[On('modul-diperbarui')]
     public function segarkan(LeaveAllocationService $layanan): void
     {
         $layanan->lupakan();

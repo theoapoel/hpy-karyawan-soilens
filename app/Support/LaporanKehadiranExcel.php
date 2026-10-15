@@ -52,6 +52,9 @@ class LaporanKehadiranExcel
     public function namaBerkas(array $laporan): string
     {
         $akhiran = $laporan['filter']['employee'] ?: ($laporan['filter']['department'] ? preg_replace('/[^A-Za-z0-9]+/', '-', $laporan['filter']['department']) : 'Semua');
+        if (! empty($laporan['filter']['sumber'])) {
+            $akhiran .= $laporan['filter']['sumber'] === 'mesin' ? '-Mesin' : '-SelainMesin';
+        }
 
         return sprintf('Laporan-Kehadiran-%04d-%02d-%s.xlsx', $laporan['tahun'], $laporan['bulan'], $akhiran);
     }
@@ -389,6 +392,7 @@ class LaporanKehadiranExcel
         $lingkup = array_filter([
             $laporan['filter']['department'] ? 'Departemen '.$laporan['filter']['department'] : null,
             $laporan['filter']['employee'] ? 'Karyawan '.$laporan['filter']['employee'] : null,
+            ! empty($laporan['filter']['sumber']) ? 'Sumber: '.(\App\Services\Erp\LaporanKehadiranService::SUMBER[$laporan['filter']['sumber']] ?? $laporan['filter']['sumber']) : null,
         ]);
 
         $lembar->setCellValue('A1', $judul.' — '.$laporan['periode']);

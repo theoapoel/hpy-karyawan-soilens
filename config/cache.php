@@ -103,6 +103,9 @@ return [
     |
     */
 
-    'prefix' => env('CACHE_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_').'_cache_'),
+    // Prefix diikat ke server ERP HPY agar data cache (perusahaan, jenis cuti,
+    // opsi pilihan) tidak terbawa saat ERP_API_URL diarahkan ke server lain.
+    'prefix' => env('CACHE_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_').'_cache_')
+        .substr(md5((string) env('ERP_API_URL', '')), 0, 8).'_',
 
 ];

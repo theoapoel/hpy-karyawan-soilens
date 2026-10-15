@@ -293,6 +293,31 @@ class ErpClient
         return (string) $response->getBody();
     }
 
+    /**
+     * Unggah berkas ke ERP HPY (upload_file). Mengembalikan dokumen File,
+     * termasuk `file_url` yang bisa dipakai pada field Attach/Attach Image.
+     */
+    public function uploadFile(string $path, string $namaBerkas, bool $privat = false, ?string $doctype = null, ?string $docname = null, ?string $folder = null): array
+    {
+        $multipart = [
+            ['name' => 'file', 'contents' => fopen($path, 'r'), 'filename' => $namaBerkas],
+            ['name' => 'is_private', 'contents' => $privat ? '1' : '0'],
+            ['name' => 'folder', 'contents' => $folder ?? 'Home'],
+        ];
+
+        if ($doctype && $docname) {
+            $multipart[] = ['name' => 'doctype', 'contents' => $doctype];
+            $multipart[] = ['name' => 'docname', 'contents' => $docname];
+        }
+
+        $response = $this->kirim('POST', $this->config['endpoints']['method'].'/upload_file', ['multipart' => $multipart]);
+        $body = $this->uraikan($response);
+
+        $this->pastikanSukses($response, $body, 'Berkas gagal diunggah ke ERP HPY.');
+
+        return $body['message'] ?? [];
+    }
+
     /* ---------------------------------------------------------------------
      | Internal
      |-------------------------------------------------------------------- */

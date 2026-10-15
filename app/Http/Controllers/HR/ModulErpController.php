@@ -45,7 +45,11 @@ class ModulErpController extends Controller
             abort(403, 'Anda tidak memiliki akses ke dokumen ini.');
         }
 
-        return view('hr.modul.show', ['konfig' => $konfig, 'dokumen' => $dokumen]);
+        return view('hr.modul.show', [
+            'konfig' => $konfig,
+            'dokumen' => $dokumen,
+            'terkait' => $this->layanan->terkait($konfig, $nomor),
+        ]);
     }
 
     protected function konfigAtau404(string $modul): array
@@ -53,7 +57,7 @@ class ModulErpController extends Controller
         $konfig = ModulErpService::konfigurasi($modul);
 
         abort_if(! $konfig, 404);
-        abort_if(! ModulErpService::bolehLihat(auth()->user(), $konfig), 403);
+        abort_if(! ModulErpService::bolehLihat(auth()->user(), $konfig), 403, 'Modul ini tidak tersedia untuk peran Anda atau pada server ERP HPY yang sedang aktif.');
 
         return $konfig;
     }

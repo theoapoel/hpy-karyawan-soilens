@@ -146,7 +146,11 @@
                         @forelse ($data as $a)
                             <tr class="align-top hover:bg-hover" wire:key="al-{{ $a['name'] }}">
                                 <td class="px-5 py-3">
-                                    <p class="font-medium text-bright">{{ $a['name'] }}</p>
+                                    @if ($hr)
+                                        <a href="{{ route('modul.show', ['leave-allocation', $a['name']]) }}" class="font-medium text-bright hover:text-primary" title="Buka rincian: ajukan atau batalkan alokasi">{{ $a['name'] }}</a>
+                                    @else
+                                        <p class="font-medium text-bright">{{ $a['name'] }}</p>
+                                    @endif
                                     @if ($a['leave_period'])
                                         <p class="mt-0.5 text-xs text-dim">{{ $a['leave_period'] }}</p>
                                     @endif

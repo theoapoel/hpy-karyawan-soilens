@@ -1,0 +1,10 @@
+{
+    "doctype": "Custom Field",
+    "dt": "Employee",
+    "fieldname": "id_mesin_absensi",
+    "label": "ID Mesin Absensi",
+    "fieldtype": "Data",
+    "insert_after": "attendance_device_id",
+    "description": "ID/PIN karyawan pada mesin fingerprint",
+    "in_standard_filter": 1
+}

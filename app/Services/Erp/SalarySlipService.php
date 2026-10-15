@@ -39,13 +39,15 @@ class SalarySlipService
     }
 
     /** Berkas PDF slip gaji. */
-    public function unduhPdf(string $nomor, string $formatCetak = 'Salary Slip Standard'): string
+    public function unduhPdf(string $nomor, ?string $formatCetak = null): string
     {
+        $formatCetak ??= config('payroll.format_cetak', 'Salary Slip Standard');
+
         return $this->erp()->downloadRaw(config('erp.methods.download_pdf'), [
             'doctype' => 'Salary Slip',
             'name' => $nomor,
             'format' => $formatCetak,
-            'no_letterhead' => 0,
+            'no_letterhead' => 1, // kop sudah ada di dalam format
         ]);
     }
 }

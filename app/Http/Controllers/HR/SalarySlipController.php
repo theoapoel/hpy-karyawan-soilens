@@ -41,7 +41,7 @@ class SalarySlipController extends Controller
         return view('hr.salary-slip.show', compact('slip'));
     }
 
-    /** Unduh slip gaji dalam bentuk PDF. */
+    /** Unduh slip gaji dalam bentuk PDF; ?cetak=1 membukanya di peramban untuk dicetak. */
     public function unduh(string $nomor): Response|RedirectResponse
     {
         try {
@@ -53,9 +53,12 @@ class SalarySlipController extends Controller
             return back()->with('error', 'Slip gaji tidak dapat diunduh: '.$e->getMessage());
         }
 
+        $namaBerkas = 'Slip-Gaji-'.preg_replace('/[^A-Za-z0-9._-]+/', '-', $nomor).'.pdf';
+        $disposisi = request()->boolean('cetak') ? 'inline' : 'attachment';
+
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="Slip-Gaji-'.$nomor.'.pdf"',
+            'Content-Disposition' => $disposisi.'; filename="'.$namaBerkas.'"',
         ]);
     }
 
@@ -65,7 +68,7 @@ class SalarySlipController extends Controller
         $pengguna = auth()->user();
 
         abort_unless(
-            $pengguna->isHrManager() || ($employeeId && $employeeId === $pengguna->employee_id),
+            $pengguna->bolehLihatSemua() || ($employeeId && $employeeId === $pengguna->employee_id),
             403,
             'Anda hanya dapat membuka slip gaji milik Anda sendiri.',
         );

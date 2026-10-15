@@ -74,8 +74,12 @@ Route::middleware(['auth', 'erp.session'])->group(function () {
 
     // Slip gaji
     Route::get('/salary-slip', [SalarySlipController::class, 'index'])->name('salary-slip.index');
-    Route::get('/salary-slip/{nomor}', [SalarySlipController::class, 'show'])->name('salary-slip.show');
-    Route::get('/salary-slip/{nomor}/unduh', [SalarySlipController::class, 'unduh'])->name('salary-slip.unduh');
+    // Nomor slip ERP mengandung garis miring (mis. "Sal Slip/HR-EMP-00001/00001").
+    Route::get('/salary-slip/{nomor}/unduh', [SalarySlipController::class, 'unduh'])->where('nomor', '.*')->name('salary-slip.unduh');
+    Route::get('/salary-slip/{nomor}', [SalarySlipController::class, 'show'])->where('nomor', '.*')->name('salary-slip.show');
+
+    // Pengaturan payroll (Single doctype Payroll Settings; komponen menolak selain HR Manager)
+    Route::view('/payroll/pengaturan', 'hr.payroll.pengaturan')->name('payroll.pengaturan');
 
     // Hari libur
     Route::get('/holiday', [HolidayController::class, 'index'])->name('holiday.index');

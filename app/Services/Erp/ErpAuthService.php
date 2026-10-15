@@ -124,7 +124,41 @@ class ErpAuthService
             return $this->erp->withApiKey();
         }
 
+        if (! $this->sid() && app()->runningInConsole()) {
+            return $this->klienSistem();
+        }
+
         return $this->erp->withSession($this->sid());
+    }
+
+    /**
+     * Klien untuk proses tanpa sesi browser (perintah terminal, jadwal).
+     * Masuk memakai ERP_USER/ERP_PASSWORD bila diisi; bila tidak, memakai kunci API.
+     */
+    public function klienSistem(): ErpClient
+    {
+        $user = config('erp.user');
+        $password = config('erp.password');
+
+        if ($user && $password) {
+            $kunci = 'erp:sesi-sistem:'.sha1($user);
+            $sid = Cache::get($kunci);
+
+            if ($sid) {
+                return $this->erp->withSession($sid);
+            }
+
+            $sesi = $this->erp->login($user, $password);
+            Cache::put($kunci, $sesi['sid'], now()->addHours(6));
+
+            return $this->erp;
+        }
+
+        if ($this->erp->hasApiKey()) {
+            return $this->erp->withApiKey();
+        }
+
+        throw new ErpException('Tidak ada kredensial ERP untuk proses sistem: isi ERP_USER/ERP_PASSWORD atau ERP_API_KEY/ERP_API_SECRET.');
     }
 
     protected function kunciCache(string $sid): string

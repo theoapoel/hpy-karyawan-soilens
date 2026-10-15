@@ -30,6 +30,10 @@ class AttendanceReport extends Component
     #[Url(as: 'departemen', except: '')]
     public string $department = '';
 
+    /** '' = semua, 'mesin' = hanya dari mesin fingerprint, 'selain' = selain mesin. */
+    #[Url(as: 'sumber', except: '')]
+    public string $sumber = '';
+
     /** matriks | ringkasan */
     #[Url(as: 'tampilan', except: 'matriks')]
     public string $tampilan = 'matriks';
@@ -110,11 +114,11 @@ class AttendanceReport extends Component
 
     public function updated(string $properti): void
     {
-        if (in_array($properti, ['bulan', 'tahun', 'employee', 'department', 'cari', 'urut', 'arah', 'tampilan'], true)) {
+        if (in_array($properti, ['bulan', 'tahun', 'employee', 'department', 'sumber', 'cari', 'urut', 'arah', 'tampilan'], true)) {
             $this->halaman = 1;
         }
 
-        if (in_array($properti, ['bulan', 'tahun', 'employee', 'department'], true)) {
+        if (in_array($properti, ['bulan', 'tahun', 'employee', 'department', 'sumber'], true)) {
             $this->terpilih = null;
             $this->galat = null;
         }
@@ -200,6 +204,8 @@ class AttendanceReport extends Component
         $this->urut = 'nama';
         $this->arah = 'asc';
 
+        $this->sumber = '';
+
         if (auth()->user()->bolehLihatSemua()) {
             $this->employee = '';
             $this->department = '';
@@ -211,7 +217,7 @@ class AttendanceReport extends Component
     /** Buang cache lalu baca ulang dari ERP HPY. */
     public function segarkan(LaporanKehadiranService $laporan): void
     {
-        $laporan->lupakan($this->tahun, $this->bulan, $this->target(), $this->departemenAktif());
+        $laporan->lupakan($this->tahun, $this->bulan, $this->target(), $this->departemenAktif(), $this->sumberAktif());
 
         $acuan = Carbon::create($this->tahun, $this->bulan, 1)->subMonth();
         $laporan->lupakan($acuan->year, $acuan->month, $this->target(), $this->departemenAktif());
@@ -239,7 +245,7 @@ class AttendanceReport extends Component
 
         try {
             return app(LaporanKehadiranService::class)
-                ->tercache($this->tahun, $this->bulan, $this->target(), $this->departemenAktif());
+                ->tercache($this->tahun, $this->bulan, $this->target(), $this->departemenAktif(), $this->sumberAktif());
         } catch (ErpException $e) {
             $this->galat = $e->getMessage();
 
@@ -259,7 +265,7 @@ class AttendanceReport extends Component
 
         try {
             $lalu = app(LaporanKehadiranService::class)
-                ->tercache($acuan->year, $acuan->month, $this->target(), $this->departemenAktif());
+                ->tercache($acuan->year, $acuan->month, $this->target(), $this->departemenAktif(), $this->sumberAktif());
         } catch (ErpException) {
             return null;
         }
@@ -370,6 +376,11 @@ class AttendanceReport extends Component
         return $this->department ?: null;
     }
 
+    protected function sumberAktif(): ?string
+    {
+        return LaporanKehadiranService::normalkanSumber($this->sumber);
+    }
+
     /** Parameter untuk tautan unduh Excel. */
     public function parameterUnduh(): array
     {
@@ -378,6 +389,7 @@ class AttendanceReport extends Component
             'tahun' => $this->tahun,
             'karyawan' => $this->target(),
             'departemen' => $this->departemenAktif(),
+            'sumber' => $this->sumberAktif(),
         ]);
     }
 

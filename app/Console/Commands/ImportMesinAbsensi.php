@@ -6,17 +6,18 @@ use App\Services\AbsensiImportService;
 use Illuminate\Console\Command;
 
 /**
- * Import data mesin absensi ZKTeco (USERINFO & CHECKINOUT) dari Excel
- * lewat terminal. Logika import ada di AbsensiImportService.
+ * Import data mesin absensi ZKTeco lewat terminal: daftar karyawan (Excel
+ * USERINFO atau daftar HR KODE/NAMA) dan log tap (Excel CHECKINOUT atau
+ * attlog.dat dari USB mesin). Logika import ada di AbsensiImportService.
  */
 class ImportMesinAbsensi extends Command
 {
     protected $signature = 'absensi:import
-        {--users= : Path file Excel USERINFO}
-        {--checkinout= : Path file Excel CHECKINOUT}
+        {--users= : Path file Excel karyawan mesin (USERINFO atau KODE/NAMA/KETERANGAN)}
+        {--checkinout= : Path file log tap (Excel CHECKINOUT atau *_attlog.dat)}
         {--dedup=120 : Abaikan tap berjarak <= N detik dari tap sebelumnya saat rekap}';
 
-    protected $description = 'Import data mesin absensi (USERINFO & CHECKINOUT) dari Excel lalu hitung rekap harian';
+    protected $description = 'Import data mesin absensi (karyawan & log tap, Excel atau attlog.dat) lalu hitung rekap harian';
 
     public function handle(AbsensiImportService $import): int
     {
@@ -24,7 +25,7 @@ class ImportMesinAbsensi extends Command
         $logsFile = $this->option('checkinout');
 
         if (! $usersFile && ! $logsFile) {
-            $this->error('Berikan minimal salah satu: --users=path.xlsx atau --checkinout=path.xlsx');
+            $this->error('Berikan minimal salah satu: --users=path.xlsx atau --checkinout=path.xlsx|attlog.dat');
 
             return self::FAILURE;
         }

@@ -32,6 +32,23 @@
         </x-badge>
         @break
 
+    @case('docstatus')
+        @php $ds = ModulErpService::docstatus($nilai); @endphp
+        <x-badge :color="$ds['warna']">{{ $ds['label'] }}</x-badge>
+        @break
+
+    @case('kode')
+        @if (filled($nilai))
+            <code class="block whitespace-pre-wrap rounded bg-surface-2 px-2 py-1 font-mono text-xs text-body">{{ $nilai }}</code>
+        @else
+            —
+        @endif
+        @break
+
+    @case('persen')
+        {{ filled($nilai) ? rtrim(rtrim(number_format((float) $nilai, 2, ',', '.'), '0'), ',').' %' : '—' }}
+        @break
+
     @case('html')
         <div class="prose prose-sm max-w-none text-body">{!! strip_tags((string) $nilai, '<p><br><b><strong><i><em><ul><ol><li><h1><h2><h3><h4><table><tr><td><th><thead><tbody>') !!}</div>
         @break

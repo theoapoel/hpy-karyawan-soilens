@@ -18,6 +18,10 @@ return [
     'api_key' => env('ERP_API_KEY'),
     'api_secret' => env('ERP_API_SECRET'),
 
+    // Akun ERP untuk proses di luar sesi browser (perintah terminal) bila kunci API tidak tersedia/ditolak.
+    'user' => env('ERP_USER'),
+    'password' => env('ERP_PASSWORD'),
+
     'timeout' => (int) env('ERP_TIMEOUT', 30),
     'verify_ssl' => filter_var(env('ERP_VERIFY_SSL', true), FILTER_VALIDATE_BOOL),
 
@@ -45,6 +49,7 @@ return [
     */
 
     'role_map' => [
+        'Administrator' => 'hr_manager', // akun super ERP tidak membawa peran HR, tetap beri akses penuh
         'HR Manager' => 'hr_manager',
         'HR User' => 'hr_user',
         'Employee' => 'employee',

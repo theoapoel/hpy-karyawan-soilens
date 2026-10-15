@@ -24,9 +24,14 @@ return [
     | http://localhost/hpy_employee/public). Alamat berkas JavaScript dibuat
     | dari APP_URL agar tetap benar pada kondisi tersebut.
     |
+    | Nama berkas harus mengikuti rute yang didaftarkan Livewire v3
+    | (FrontendAssets::boot): livewire.js saat APP_DEBUG=true, livewire.min.js
+    | saat APP_DEBUG=false. Bila tidak cocok, skrip 404 dan Alpine tidak
+    | pernah dimuat (form login, toggle sandi, dsb. mati).
+    |
     */
 
-    'asset_url' => rtrim(env('APP_URL', ''), '/').'/livewire/livewire.min.js',
+    'asset_url' => rtrim(env('APP_URL', ''), '/').(env('APP_DEBUG', false) ? '/livewire/livewire.js' : '/livewire/livewire.min.js'),
 
     /*
     |---------------------------------------------------------------------------
