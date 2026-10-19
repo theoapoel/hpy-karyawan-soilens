@@ -87,7 +87,11 @@ class KerjaHariLiburService
 
         $baris = [];
 
-        foreach ($this->ambilSemua('Attendance', $filter, self::FIELD, 'attendance_date asc, employee_name asc') as $c) {
+        $catatanHadir = app(JamAbsensiService::class)->lengkapi(
+            $this->ambilSemua('Attendance', $filter, self::FIELD, 'attendance_date asc, employee_name asc')
+        );
+
+        foreach ($catatanHadir as $c) {
             $k = $karyawan->get($c['employee'], []);
             $departemen = $c['department'] ?: ($k['department'] ?? null);
 

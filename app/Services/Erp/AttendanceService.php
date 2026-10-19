@@ -43,7 +43,10 @@ class AttendanceService
             $filter[] = ['employee', '=', $employeeId];
         }
 
-        return $this->erp()->getResource('Attendance', $filter, self::FIELD, $batas, 0, 'attendance_date asc');
+        $data = $this->erp()->getResource('Attendance', $filter, self::FIELD, $batas, 0, 'attendance_date asc');
+
+        // Khusus gacima: jam masuk/pulang dilengkapi dari Employee Checkin (no-op di server lain).
+        return app(JamAbsensiService::class)->lengkapi($data);
     }
 
     /** Kehadiran pada rentang tanggal bebas. */

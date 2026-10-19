@@ -23,6 +23,18 @@ return [
     'password' => env('ERP_PASSWORD'),
 
     'timeout' => (int) env('ERP_TIMEOUT', 30),
+    /*
+    | Jam masuk/pulang dari remarks Employee Checkin (KHUSUS GACIMA).
+    | Aplikasi absen gacima membuat Attendance tanpa in_time/out_time; jam tap
+    | sebenarnya hanya ada di teks remarks Employee Checkin. Aktif otomatis
+    | bila ERP_API_URL memuat "gacima"; paksa lewat ERP_JAM_DARI_REMARKS.
+    */
+    'jam_dari_remarks' => filter_var(
+        env('ERP_JAM_DARI_REMARKS', str_contains(strtolower((string) env('ERP_API_URL', '')), 'gacima')),
+        FILTER_VALIDATE_BOOL
+    ),
+    'batas_terlambat' => env('ERP_BATAS_TERLAMBAT', '08:00:00'),
+
     'verify_ssl' => filter_var(env('ERP_VERIFY_SSL', true), FILTER_VALIDATE_BOOL),
 
     /*

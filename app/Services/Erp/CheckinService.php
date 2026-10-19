@@ -199,14 +199,19 @@ class CheckinService
                 ['log_type', '=', 'IN'],
                 ['time', 'between', [$tanggal->copy()->startOfDay()->format('Y-m-d H:i:s'), $tanggal->copy()->endOfDay()->format('Y-m-d H:i:s')]],
             ],
-            ['employee', 'time'],
+            ['employee', 'time', 'remarks'],
             1000,
         );
 
         return collect($data)
             ->groupBy('employee')
             ->filter(function ($catatan) use ($batasJam) {
-                $paling_awal = collect($catatan)->pluck('time')->sort()->first();
+                // Khusus gacima: pakai jam tap dari remarks, bukan waktu sinkron.
+                $paling_awal = collect($catatan)
+                    ->map(fn ($log) => JamAbsensiService::aktif() ? JamAbsensiService::waktuTap($log) : ($log['time'] ?? null))
+                    ->filter()
+                    ->sort()
+                    ->first();
 
                 return $paling_awal && Carbon::parse($paling_awal)->format('H:i:s') > $batasJam;
             })

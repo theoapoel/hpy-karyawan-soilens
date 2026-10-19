@@ -2,6 +2,7 @@
 
 namespace App\Services\Erp;
 
+use AppExceptionsErpException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -437,7 +438,37 @@ class LaporanKehadiranService
             $filter[] = ['employee', '=', $employeeId];
         }
 
-        return $this->ambilSemua('Attendance', $filter, self::FIELD, 'attendance_date asc, name asc');
+        $catatan = $this->ambilSemua('Attendance', $filter, $this->fieldKehadiran(), 'attendance_date asc, name asc');
+
+        // Khusus gacima: jam masuk/pulang dilengkapi dari Employee Checkin (no-op di server lain).
+        return app(JamAbsensiService::class)->lengkapi($catatan);
+    }
+
+    /**
+     * Daftar field Attendance yang boleh diminta di server aktif. Custom field
+     * sumber_absensi baru ada setelah pengiriman absensi mesin dari portal
+     * pernah dijalankan; di server lain (mis. gacima) meminta field itu membuat
+     * HPYERP menolak seluruh kueri ("Field not permitted in query").
+     * Hasil dicache 1 hari per server.
+     */
+    protected function fieldKehadiran(): array
+    {
+        $ada = Cache::remember('erp:attendance-fields:v1', now()->addDay(), function () {
+            try {
+                $hasil = $this->erp()->callMethod('frappe.desk.form.load.getdoctype', ['doctype' => 'Attendance']);
+                $doc = collect($hasil['docs'] ?? [])->firstWhere('name', 'Attendance');
+
+                return collect($doc['fields'] ?? [])->pluck('fieldname')->filter()->values()->all();
+            } catch (ErpException $e) {
+                return []; // meta tidak terbaca: jangan menebak, pakai daftar lengkap.
+            }
+        });
+
+        if (! $ada) {
+            return self::FIELD;
+        }
+
+        return array_values(array_filter(self::FIELD, fn ($f) => $f === 'name' || in_array($f, $ada, true)));
     }
 
     /** Tambahkan karyawan yang muncul di catatan kehadiran tetapi tidak ada di daftar aktif. */
