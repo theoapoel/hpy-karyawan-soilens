@@ -171,6 +171,33 @@ class EmployeeService
         return $kecuali ? collect($daftar)->except($kecuali)->all() : $daftar;
     }
 
+    /**
+     * Daftar nama dokumen master (Department, Designation, Company, dsb.),
+     * di-cache 1 jam. Kegagalan ERP tidak ikut di-cache.
+     */
+    protected function pilihan(string $doctype, string $kunci): array
+    {
+        $cache = "erp:pilihan:{$kunci}";
+
+        if (($ada = Cache::get($cache)) !== null) {
+            return $ada;
+        }
+
+        try {
+            $hasil = collect($this->erp()->getResource($doctype, [], ['name'], 200, 0, 'name asc'))
+                ->pluck('name')
+                ->reject(fn ($n) => $n === 'All Departments')
+                ->values()
+                ->all();
+        } catch (ErpException $e) {
+            return [];
+        }
+
+        Cache::put($cache, $hasil, now()->addHour());
+
+        return $hasil;
+    }
+
     /** Kosongkan cache pilihan agar data baru langsung terlihat. */
     public function segarkanPilihan(): void
     {
