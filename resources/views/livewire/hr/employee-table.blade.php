@@ -1,7 +1,7 @@
 <div wire:init="muat">
 
     {{-- Penyaring (satu baris, label lewat placeholder/aria) --}}
-    @php $adaFilter = $cari !== '' || $status !== 'Active' || $department !== '' || $designation !== ''; @endphp
+    @php $adaFilter = $cari !== '' || $status !== 'Active' || $department !== '' || $designation !== '' || $employment_type !== ''; @endphp
     <div class="mb-3 flex flex-wrap items-center gap-2">
         <input type="search" wire:model.live.debounce.500ms="cari" aria-label="Cari nama karyawan"
                placeholder="Cari nama karyawan…" class="form-input w-full sm:w-64">
@@ -24,6 +24,13 @@
         <select wire:model.live="designation" aria-label="Jabatan" class="form-select w-auto max-w-[14rem]" @disabled(! $daftarJabatan)>
             <option value="">Semua jabatan</option>
             @foreach ($daftarJabatan as $item)
+                <option value="{{ $item }}">{{ $item }}</option>
+            @endforeach
+        </select>
+
+        <select wire:model.live="employment_type" aria-label="Jenis kepegawaian" class="form-select w-auto max-w-[14rem]" @disabled(! $daftarJenisKepegawaian)>
+            <option value="">Semua jenis kepegawaian</option>
+            @foreach ($daftarJenisKepegawaian as $item)
                 <option value="{{ $item }}">{{ $item }}</option>
             @endforeach
         </select>

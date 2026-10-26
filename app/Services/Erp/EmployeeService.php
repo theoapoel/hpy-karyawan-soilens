@@ -281,6 +281,10 @@ class EmployeeService
             $kondisi[] = ['company', '=', $filter['company']];
         }
 
+        if (! empty($filter['employment_type'])) {
+            $kondisi[] = ['employment_type', '=', $filter['employment_type']];
+        }
+
         if (! empty($filter['cari'])) {
             $kondisi[] = ['employee_name', 'like', '%'.$filter['cari'].'%'];
         }

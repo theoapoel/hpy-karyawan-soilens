@@ -24,6 +24,9 @@ class EmployeeTable extends Component
     #[Url(as: 'jabatan', except: '')]
     public string $designation = '';
 
+    #[Url(as: 'jenis', except: '')]
+    public string $employment_type = '';
+
     #[Url(as: 'hlm', except: 1)]
     public int $halaman = 1;
 
@@ -48,6 +51,7 @@ class EmployeeTable extends Component
                 'status' => $this->status,
                 'department' => $this->department,
                 'designation' => $this->designation,
+                'employment_type' => $this->employment_type,
             ], $this->halaman, $this->perHalaman);
 
             $this->data = $hasil['data'];
@@ -63,7 +67,7 @@ class EmployeeTable extends Component
 
     public function updated(string $properti): void
     {
-        if (in_array($properti, ['cari', 'status', 'department', 'designation'], true)) {
+        if (in_array($properti, ['cari', 'status', 'department', 'designation', 'employment_type'], true)) {
             $this->halaman = 1;
         }
 
@@ -78,7 +82,7 @@ class EmployeeTable extends Component
 
     public function bersihkanFilter(): void
     {
-        $this->reset(['cari', 'department', 'designation']);
+        $this->reset(['cari', 'department', 'designation', 'employment_type']);
         $this->status = 'Active';
         $this->halaman = 1;
         $this->muat(app(EmployeeService::class));
@@ -95,6 +99,8 @@ class EmployeeTable extends Component
             // Pilihan penyaring diambil dari nilai yang dipakai karyawan, bukan master ERP.
             'daftarDepartemen' => $this->siap ? $karyawan->departemenTerpakai() : [],
             'daftarJabatan' => $this->siap ? $karyawan->jabatanTerpakai() : [],
+            // Jenis kepegawaian diambil dari master ERP (Employment Type).
+            'daftarJenisKepegawaian' => $this->siap ? $karyawan->jenisKepegawaian() : [],
         ]);
     }
 }
