@@ -16,6 +16,13 @@ class EmployeeService
         'company', 'date_of_joining', 'image', 'cell_number', 'personal_email', 'gender',
     ];
 
+    /**
+     * Umur cache daftar pilihan (jabatan, departemen, perusahaan, dsb.) dalam menit.
+     * Dibuat singkat agar master baru di HPYERP cepat muncul di dropdown; tanpa ini
+     * perubahan master bisa tertahan sampai cache lama kedaluwarsa.
+     */
+    public const MENIT_CACHE_PILIHAN = 10;
+
     public function __construct(protected ErpAuthService $auth) {}
 
     protected function erp(): ErpClient
@@ -119,7 +126,7 @@ class EmployeeService
      */
     public function calonPenyetuju(): array
     {
-        return Cache::remember('erp:pilihan:penyetuju', now()->addHour(), function () {
+        return Cache::remember('erp:pilihan:penyetuju', now()->addMinutes(self::MENIT_CACHE_PILIHAN), function () {
             try {
                 $data = $this->erp()->getResource(
                     'User',
@@ -146,7 +153,7 @@ class EmployeeService
      */
     public function calonAtasan(?string $kecuali = null): array
     {
-        $daftar = Cache::remember('erp:pilihan:atasan', now()->addHour(), function () {
+        $daftar = Cache::remember('erp:pilihan:atasan', now()->addMinutes(self::MENIT_CACHE_PILIHAN), function () {
             try {
                 $data = $this->erp()->getResource(
                     'Employee',
@@ -193,7 +200,7 @@ class EmployeeService
             return [];
         }
 
-        Cache::put($cache, $hasil, now()->addHour());
+        Cache::put($cache, $hasil, now()->addMinutes(self::MENIT_CACHE_PILIHAN));
 
         return $hasil;
     }
@@ -248,7 +255,7 @@ class EmployeeService
             return [];
         }
 
-        Cache::put($cache, $hasil, now()->addHour());
+        Cache::put($cache, $hasil, now()->addMinutes(self::MENIT_CACHE_PILIHAN));
 
         return $hasil;
     }
