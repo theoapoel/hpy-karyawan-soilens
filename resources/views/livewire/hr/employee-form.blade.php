@@ -99,7 +99,7 @@
 
                 <div>
                     <label class="form-label" for="status">Status *</label>
-                    <select id="status" wire:model="status" class="form-select">
+                    <select id="status" wire:model.live="status" class="form-select">
                         <option value="Active">Aktif</option>
                         <option value="Inactive">Tidak Aktif</option>
                         <option value="Suspended">Ditangguhkan</option>
@@ -107,6 +107,14 @@
                     </select>
                     @error('status') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
+
+                @if ($status === 'Left')
+                    <div>
+                        <label class="form-label" for="relieving_date">Tanggal Berhenti *</label>
+                        <input id="relieving_date" type="date" wire:model="relieving_date" class="form-input">
+                        @error('relieving_date') <p class="form-error">{{ $message }}</p> @enderror
+                    </div>
+                @endif
 
                 <div>
                     <label class="form-label" for="department">Departemen</label>

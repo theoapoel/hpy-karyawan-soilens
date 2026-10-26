@@ -40,6 +40,9 @@ class EmployeeForm extends Component
 
     public string $date_of_joining = '';
 
+    /** Tanggal berhenti; wajib saat status "Left" (Keluar). */
+    public string $relieving_date = '';
+
     public string $department = '';
 
     public string $designation = '';
@@ -105,7 +108,7 @@ class EmployeeForm extends Component
 
         foreach ([
             'first_name', 'middle_name', 'last_name', 'gender', 'date_of_birth', 'marital_status',
-            'blood_group', 'company', 'status', 'date_of_joining', 'department', 'designation',
+            'blood_group', 'company', 'status', 'date_of_joining', 'relieving_date', 'department', 'designation',
             'employment_type', 'user_id', 'cell_number', 'personal_email', 'company_email', 'current_address',
             ...self::KOLOM_PENYETUJU,
         ] as $kolom) {
@@ -126,6 +129,7 @@ class EmployeeForm extends Component
             'company' => ['required', 'string'],
             'status' => ['required', 'in:Active,Inactive,Suspended,Left'],
             'date_of_joining' => ['required', 'date', 'after:date_of_birth'],
+            'relieving_date' => ['nullable', 'required_if:status,Left', 'date', 'after_or_equal:date_of_joining'],
             'department' => ['nullable', 'string'],
             'designation' => ['nullable', 'string'],
             'employment_type' => ['nullable', 'string'],
@@ -160,6 +164,8 @@ class EmployeeForm extends Component
             'status.required' => 'Status wajib dipilih.',
             'date_of_joining.required' => 'Tanggal bergabung wajib diisi.',
             'date_of_joining.after' => 'Tanggal bergabung harus setelah tanggal lahir.',
+            'relieving_date.required_if' => 'Tanggal berhenti wajib diisi saat status Keluar.',
+            'relieving_date.after_or_equal' => 'Tanggal berhenti tidak boleh sebelum tanggal bergabung.',
             'user_id.email' => 'Format email akun tidak valid.',
             'leave_approver.email' => 'Penyetuju cuti harus berupa email akun pengguna.',
             'expense_approver.email' => 'Penyetuju biaya harus berupa email akun pengguna.',
@@ -187,11 +193,18 @@ class EmployeeForm extends Component
     {
         $data = $this->validate();
 
+        // Status selain "Left" tidak boleh menyisakan tanggal berhenti di server.
+        if ($this->status !== 'Left') {
+            $data['relieving_date'] = '';
+        }
+
         // Kolom kosong tidak dikirim agar tidak menimpa data yang sudah ada di server.
-        // Kecuali kolom penyetuju saat mengubah data: dikosongkan berarti penyetuju dicabut.
+        // Pengecualian saat mengubah data: penyetuju yang dikosongkan berarti dicabut,
+        // dan tanggal berhenti dikosongkan saat status bukan "Left".
         $muatan = collect($data)
             ->filter(fn ($nilai, $kolom) => ($nilai !== '' && $nilai !== null)
-                || ($this->employeeId && in_array($kolom, self::KOLOM_PENYETUJU, true)))
+                || ($this->employeeId && in_array($kolom, self::KOLOM_PENYETUJU, true))
+                || ($this->employeeId && $kolom === 'relieving_date'))
             ->all();
 
         try {
