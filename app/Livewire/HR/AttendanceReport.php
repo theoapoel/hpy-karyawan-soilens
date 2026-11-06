@@ -3,6 +3,7 @@
 namespace App\Livewire\HR;
 
 use App\Exceptions\ErpException;
+use App\Livewire\Concerns\MemakaiRentangTanggal;
 use App\Services\Erp\EmployeeService;
 use App\Services\Erp\LaporanKehadiranService;
 use Illuminate\Support\Carbon;
@@ -11,18 +12,27 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Laporan kehadiran bulanan: matriks karyawan × tanggal, ringkasan, dan grafik.
+ * Laporan kehadiran per bulan atau rentang tanggal: matriks karyawan × tanggal, ringkasan, dan grafik.
  *
  * Laporan disusun oleh LaporanKehadiranService dan disimpan di cache singkat,
  * sehingga pencarian, pengurutan, dan pergantian tampilan tidak memanggil ERP HPY.
  */
 class AttendanceReport extends Component
 {
+    use MemakaiRentangTanggal;
+
     #[Url(as: 'bulan')]
     public int $bulan;
 
     #[Url(as: 'tahun')]
     public int $tahun;
+
+    /** Rentang tanggal laporan (Y-m-d). Pilihan bulan menyetelnya menjadi sebulan penuh. */
+    #[Url(as: 'dari', except: '')]
+    public string $dari = '';
+
+    #[Url(as: 'sampai', except: '')]
+    public string $sampai = '';
 
     #[Url(as: 'karyawan', except: '')]
     public string $employee = '';
@@ -68,10 +78,7 @@ class AttendanceReport extends Component
 
     public function mount(): void
     {
-        $this->bulan ??= (int) now()->month;
-        $this->tahun ??= (int) now()->year;
-        $this->bulan = max(1, min(12, $this->bulan));
-        $this->tahun = max(2000, min(2100, $this->tahun));
+        $this->siapkanRentang();
 
         if (! in_array($this->tampilan, ['matriks', 'ringkasan'], true)) {
             $this->tampilan = 'matriks';
@@ -114,11 +121,18 @@ class AttendanceReport extends Component
 
     public function updated(string $properti): void
     {
-        if (in_array($properti, ['bulan', 'tahun', 'employee', 'department', 'sumber', 'cari', 'urut', 'arah', 'tampilan'], true)) {
+        // Memilih bulan/tahun = sebulan penuh; mengubah tanggal = rentang bebas.
+        if (in_array($properti, ['bulan', 'tahun'], true)) {
+            $this->setelBulanPenuh();
+        } elseif (in_array($properti, ['dari', 'sampai'], true)) {
+            $this->rapikanRentang();
+        }
+
+        if (in_array($properti, ['bulan', 'tahun', 'dari', 'sampai', 'employee', 'department', 'sumber', 'cari', 'urut', 'arah', 'tampilan'], true)) {
             $this->halaman = 1;
         }
 
-        if (in_array($properti, ['bulan', 'tahun', 'employee', 'department', 'sumber'], true)) {
+        if (in_array($properti, ['bulan', 'tahun', 'dari', 'sampai', 'employee', 'department', 'sumber'], true)) {
             $this->terpilih = null;
             $this->galat = null;
         }
@@ -217,10 +231,9 @@ class AttendanceReport extends Component
     /** Buang cache lalu baca ulang dari ERP HPY. */
     public function segarkan(LaporanKehadiranService $laporan): void
     {
-        $laporan->lupakan($this->tahun, $this->bulan, $this->target(), $this->departemenAktif(), $this->sumberAktif());
-
-        $acuan = Carbon::create($this->tahun, $this->bulan, 1)->subMonth();
-        $laporan->lupakan($acuan->year, $acuan->month, $this->target(), $this->departemenAktif());
+        foreach ([$this->rentang(), $this->rentangPembanding()] as [$dari, $sampai]) {
+            $laporan->lupakan($dari, $sampai, $this->target(), $this->departemenAktif(), $this->sumberAktif());
+        }
 
         $this->galat = null;
         unset($this->laporan, $this->pembanding, $this->barisTersaring);
@@ -243,9 +256,11 @@ class AttendanceReport extends Component
             return null;
         }
 
+        [$dari, $sampai] = $this->rentang();
+
         try {
             return app(LaporanKehadiranService::class)
-                ->tercache($this->tahun, $this->bulan, $this->target(), $this->departemenAktif(), $this->sumberAktif());
+                ->tercache($dari, $sampai, $this->target(), $this->departemenAktif(), $this->sumberAktif());
         } catch (ErpException $e) {
             $this->galat = $e->getMessage();
 
@@ -253,7 +268,7 @@ class AttendanceReport extends Component
         }
     }
 
-    /** Rekap bulan sebelumnya sebagai pembanding tingkat kehadiran. */
+    /** Rekap periode sebelumnya sebagai pembanding tingkat kehadiran. */
     #[Computed]
     public function pembanding(): ?array
     {
@@ -261,16 +276,43 @@ class AttendanceReport extends Component
             return null;
         }
 
-        $acuan = Carbon::create($this->tahun, $this->bulan, 1)->subMonth();
+        [$dari, $sampai] = $this->rentangPembanding();
 
         try {
             $lalu = app(LaporanKehadiranService::class)
-                ->tercache($acuan->year, $acuan->month, $this->target(), $this->departemenAktif(), $this->sumberAktif());
+                ->tercache($dari, $sampai, $this->target(), $this->departemenAktif(), $this->sumberAktif());
         } catch (ErpException) {
             return null;
         }
 
         return ['periode' => $lalu['periode'], 'rekap' => $lalu['rekap']];
+    }
+
+    /**
+     * Periode pembanding: bulan sebelumnya untuk sebulan penuh, selain itu
+     * rentang sama panjang tepat sebelum tanggal awal.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    protected function rentangPembanding(): array
+    {
+        [$dari, $sampai] = $this->rentang();
+
+        if ($this->sebulanPenuh()) {
+            $awal = $dari->copy()->subMonthNoOverflow()->startOfMonth();
+
+            return [$awal, $awal->copy()->endOfMonth()->startOfDay()];
+        }
+
+        $jumlahHari = (int) $dari->diffInDays($sampai) + 1;
+
+        return [$dari->copy()->subDays($jumlahHari), $dari->copy()->subDay()];
+    }
+
+    /** Label periode yang sedang ditampilkan, mis. "Agustus 2026" atau "26 Jul – 25 Agu 2026". */
+    public function labelPeriode(): string
+    {
+        return LaporanKehadiranService::labelPeriode(...$this->rentang());
     }
 
     /** Seluruh baris setelah pencarian nama dan pengurutan (belum dipotong per halaman). */
@@ -343,7 +385,7 @@ class AttendanceReport extends Component
         }
 
         return array_map(fn ($h) => [
-            'label' => $h['hari'],
+            'label' => $h['label'] ?? $h['hari'],
             'singkat' => $h['singkat'],
             'tanggal' => $h['tanggal'],
             'akhir_pekan' => $h['akhir_pekan'],
@@ -384,9 +426,11 @@ class AttendanceReport extends Component
     /** Parameter untuk tautan unduh Excel. */
     public function parameterUnduh(): array
     {
+        [$dari, $sampai] = $this->rentang();
+
         return array_filter([
-            'bulan' => $this->bulan,
-            'tahun' => $this->tahun,
+            'dari' => $dari->toDateString(),
+            'sampai' => $sampai->toDateString(),
             'karyawan' => $this->target(),
             'departemen' => $this->departemenAktif(),
             'sumber' => $this->sumberAktif(),

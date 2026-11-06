@@ -29,6 +29,10 @@ return [
     // Jumlah baris karyawan per halaman pada tampilan matriks.
     'per_halaman' => 25,
 
+    // Panjang maksimal penyaring rentang tanggal (hari) pada halaman Kehadiran
+    // dan Laporan Kehadiran, agar permintaan ke ERP HPY dan matriks tetap ringan.
+    'rentang_maks_hari' => 92,
+
     // Hanya catatan kehadiran yang sudah disubmit (docstatus = 1) yang dihitung.
     'hanya_tersubmit' => true,
 

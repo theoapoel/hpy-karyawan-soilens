@@ -1,6 +1,9 @@
 @php
     use App\Services\Erp\AttendanceService;
-    $namaBulan = \Illuminate\Support\Carbon::create($tahun, $bulan, 1)->translatedFormat('F Y');
+    $namaBulan = $this->labelPeriode(); // "Agustus 2026" atau rentang tanggal, mis. "26 Jul – 25 Agu 2026"
+    $sebulanPenuh = $this->sebulanPenuh();
+    $kotakKalender = $this->kotakKalender; // membaca kehadiran dari ERP HPY (lewat cache singkat)
+    $galat = $this->galat;                 // dibaca setelahnya agar galat pembacaan ikut tampil
 @endphp
 
 <div wire:init="muat">
@@ -28,6 +31,17 @@
                 </div>
 
                 <button type="button" wire:click="bulanIni" class="btn-outline">Bulan ini</button>
+
+                {{-- Rentang tanggal: memilih bulan mengisinya dengan sebulan penuh --}}
+                <div>
+                    <label class="form-label" for="dari">Dari</label>
+                    <input id="dari" type="date" wire:model.live="dari" class="form-input w-40" min="2000-01-01" max="2100-12-31">
+                </div>
+                <div>
+                    <label class="form-label" for="sampai">Sampai</label>
+                    <input id="sampai" type="date" wire:model.live="sampai" class="form-input w-40" min="2000-01-01" max="2100-12-31"
+                           title="Rentang paling lama {{ $this::maksHariRentang() }} hari">
+                </div>
             </div>
 
             @if (auth()->user()->bolehLihatSemua())
@@ -42,6 +56,18 @@
                 </div>
             @endif
         </div>
+
+        @if (! $sebulanPenuh || $catatanRentang)
+            <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-dim">
+                @if (! $sebulanPenuh)
+                    <span>Rentang tanggal: <strong class="text-bright">{{ $namaBulan }}</strong></span>
+                    <button type="button" wire:click="bulanPenuh" class="link">Tampilkan sebulan penuh</button>
+                @endif
+                @if ($catatanRentang)
+                    <span class="text-warning-ink" role="status">{{ $catatanRentang }}</span>
+                @endif
+            </div>
+        @endif
     </div>
 
     @if ($galat)
@@ -73,7 +99,7 @@
                     </div>
 
                     <div class="mt-1 grid grid-cols-7 gap-1">
-                        @foreach ($this->kotakKalender as $sel)
+                        @foreach ($kotakKalender as $sel)
                             @if ($sel === null)
                                 <div></div>
                             @else
@@ -85,7 +111,10 @@
                                             'font-bold' => $sel['hari_ini'],
                                             'opacity-60' => $sel['akhir_pekan'] && ! $sel['status'],
                                         ])
-                                        title="{{ $sel['libur'] ?: AttendanceService::label($sel['status']) }}">
+                                        title="{{ \Illuminate\Support\Carbon::parse($sel['tanggal'])->translatedFormat('d F Y') }} — {{ $sel['libur'] ?: AttendanceService::label($sel['status']) }}">
+                                    @if ($sel['bulan'])
+                                        <span class="text-[10px] font-semibold uppercase leading-none opacity-80">{{ $sel['bulan'] }}</span>
+                                    @endif
                                     <span>{{ $sel['hari'] }}</span>
                                     @if ($sel['jumlah'] > 1)
                                         <span class="text-[10px] opacity-80">{{ $sel['jumlah'] }} orang</span>
@@ -110,7 +139,7 @@
                     @if (! $siap)
                         <x-spinner size="sm" label="Memuat…" class="text-sm" />
                     @elseif (empty($this->rekap))
-                        <p class="text-sm text-dim">Belum ada data kehadiran pada bulan ini.</p>
+                        <p class="text-sm text-dim">Belum ada data kehadiran pada periode ini.</p>
                     @else
                         <dl class="space-y-2">
                             @foreach ($this->rekap as $status => $jumlah)

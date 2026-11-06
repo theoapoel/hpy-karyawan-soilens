@@ -2,12 +2,12 @@
 
 namespace App\Services\Erp;
 
-use AppExceptionsErpException;
+use App\Exceptions\ErpException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Laporan kehadiran bulanan: matriks karyawan × tanggal berikut rekap,
+ * Laporan kehadiran per bulan atau rentang tanggal: matriks karyawan × tanggal berikut rekap,
  * persentase kehadiran, keterlambatan, dan rincian per hari.
  *
  * Pengganti "Monthly Attendance Sheet" pada ERP HPY. Data tetap dibaca
@@ -65,26 +65,44 @@ class LaporanKehadiranService
      |-------------------------------------------------------------------- */
 
     /** Laporan dari cache; disusun ulang bila belum ada atau sudah kedaluwarsa. */
-    public function tercache(int $tahun, int $bulan, ?string $employeeId = null, ?string $department = null, ?string $sumber = null): array
+    public function tercache(Carbon $dari, Carbon $sampai, ?string $employeeId = null, ?string $department = null, ?string $sumber = null): array
     {
         $ttl = max(0, (int) config('laporan_kehadiran.cache_detik', 120));
         $sumber = self::normalkanSumber($sumber);
 
         if ($ttl === 0) {
-            return $this->susun($tahun, $bulan, $employeeId, $department, $sumber);
+            return $this->susun($dari, $sampai, $employeeId, $department, $sumber);
         }
 
         return static::cacheLaporan()->remember(
-            $this->kunciCache($tahun, $bulan, $employeeId, $department, $sumber),
+            $this->kunciCache($dari, $sampai, $employeeId, $department, $sumber),
             $ttl,
-            fn () => $this->susun($tahun, $bulan, $employeeId, $department, $sumber),
+            fn () => $this->susun($dari, $sampai, $employeeId, $department, $sumber),
         );
     }
 
     /** Buang laporan dari cache agar pemuatan berikutnya membaca ulang ERP HPY. */
-    public function lupakan(int $tahun, int $bulan, ?string $employeeId = null, ?string $department = null, ?string $sumber = null): void
+    public function lupakan(Carbon $dari, Carbon $sampai, ?string $employeeId = null, ?string $department = null, ?string $sumber = null): void
     {
-        static::cacheLaporan()->forget($this->kunciCache($tahun, $bulan, $employeeId, $department, self::normalkanSumber($sumber)));
+        static::cacheLaporan()->forget($this->kunciCache($dari, $sampai, $employeeId, $department, self::normalkanSumber($sumber)));
+    }
+
+    /** Label periode: "Agustus 2026" untuk sebulan penuh, selain itu rentang tanggalnya. */
+    public static function labelPeriode(Carbon $awal, Carbon $akhir): string
+    {
+        if ($awal->day === 1 && $akhir->isSameDay($awal->copy()->endOfMonth())) {
+            return $awal->translatedFormat('F Y');
+        }
+
+        if ($awal->isSameDay($akhir)) {
+            return $awal->translatedFormat('j F Y');
+        }
+
+        if ($awal->isSameMonth($akhir, true)) {
+            return $awal->format('j').' – '.$akhir->translatedFormat('j F Y');
+        }
+
+        return $awal->translatedFormat($awal->year === $akhir->year ? 'j M' : 'j M Y').' – '.$akhir->translatedFormat('j M Y');
     }
 
     /** Nilai penyaring sumber: null (semua), 'mesin', atau 'selain'. */
@@ -111,13 +129,13 @@ class LaporanKehadiranService
         return Cache::store(config('laporan_kehadiran.cache_store', 'file'));
     }
 
-    protected function kunciCache(int $tahun, int $bulan, ?string $employeeId, ?string $department, ?string $sumber = null): string
+    protected function kunciCache(Carbon $dari, Carbon $sampai, ?string $employeeId, ?string $department, ?string $sumber = null): string
     {
         return sprintf(
-            'laporan-kehadiran:v3:%s:%04d-%02d:%s:%s:%s',
+            'laporan-kehadiran:v4:%s:%s:%s:%s:%s:%s',
             auth()->id() ?? 'sistem',
-            $tahun,
-            $bulan,
+            $dari->toDateString(),
+            $sampai->toDateString(),
             $employeeId ?: '*',
             $department ? sha1($department) : '*',
             $sumber ?: '*',
@@ -129,21 +147,37 @@ class LaporanKehadiranService
      |-------------------------------------------------------------------- */
 
     /**
-     * Susun laporan satu bulan.
+     * Susun laporan untuk rentang tanggal (sebulan penuh atau rentang bebas).
+     * Sel tiap baris dikunci dengan tanggal (Y-m-d) karena rentang bisa melintasi bulan.
      *
      * @return array{
      *     tahun: int, bulan: int, periode: string, awal: string, akhir: string, dibuat: string,
+     *     sebulan_penuh: bool, lintas_bulan: bool,
      *     filter: array, hari: array, baris: array, harian: array, rekap: array, jenis_cuti: array
      * }
      */
-    public function susun(int $tahun, int $bulan, ?string $employeeId = null, ?string $department = null, ?string $sumber = null): array
+    public function susun(Carbon $dari, Carbon $sampai, ?string $employeeId = null, ?string $department = null, ?string $sumber = null): array
     {
-        $awal = Carbon::create($tahun, $bulan, 1)->startOfDay();
-        $akhir = $awal->copy()->endOfMonth()->startOfDay();
-        $sumber = self::normalkanSumber($sumber);
+        $awal = $dari->copy()->startOfDay();
+        $akhir = $sampai->copy()->startOfDay();
 
-        $peta = $this->petaLibur->tahun($tahun);
-        $hari = $this->susunHari($awal, $akhir, $peta);
+        if ($awal->gt($akhir)) {
+            [$awal, $akhir] = [$akhir, $awal];
+        }
+
+        $sumber = self::normalkanSumber($sumber);
+        $lintasBulan = ! $awal->isSameMonth($akhir, true);
+
+        // Peta libur seluruh tahun yang tercakup rentang.
+        $peta = ['daftar' => [], 'bawaan' => []];
+
+        foreach (range((int) $awal->year, (int) $akhir->year) as $tahunLibur) {
+            $p = $this->petaLibur->tahun($tahunLibur);
+            $peta['daftar'] = array_replace_recursive($peta['daftar'], $p['daftar']);
+            $peta['bawaan'] += $p['bawaan'];
+        }
+
+        $hari = $this->susunHari($awal, $akhir, $peta, $lintasBulan);
         $karyawan = $this->ambilKaryawan($employeeId, $department);
         $catatan = $this->ambilKehadiran($awal, $akhir, $employeeId);
 
@@ -192,11 +226,13 @@ class LaporanKehadiranService
             ->all();
 
         return [
-            'tahun' => $tahun,
-            'bulan' => $bulan,
-            'periode' => $awal->translatedFormat('F Y'),
+            'tahun' => (int) $awal->year,
+            'bulan' => (int) $awal->month,
+            'periode' => self::labelPeriode($awal, $akhir),
             'awal' => $awal->toDateString(),
             'akhir' => $akhir->toDateString(),
+            'sebulan_penuh' => $awal->day === 1 && $akhir->isSameDay($awal->copy()->endOfMonth()),
+            'lintas_bulan' => $lintasBulan,
             'dibuat' => now()->translatedFormat('d F Y H:i'),
             'filter' => ['employee' => $employeeId, 'department' => $department, 'sumber' => $sumber],
             'hari' => $hari,
@@ -207,8 +243,8 @@ class LaporanKehadiranService
         ];
     }
 
-    /** Daftar tanggal pada bulan berikut penanda akhir pekan, libur, dan hari ini. */
-    protected function susunHari(Carbon $awal, Carbon $akhir, array $peta): array
+    /** Daftar tanggal pada rentang berikut penanda akhir pekan, libur, dan hari ini. */
+    protected function susunHari(Carbon $awal, Carbon $akhir, array $peta, bool $lintasBulan = false): array
     {
         $akhirPekan = array_map('intval', (array) config('laporan_kehadiran.akhir_pekan', [0, 6]));
         // Kepala tabel hanya menandai libur umum (Holiday List bawaan perusahaan);
@@ -224,6 +260,8 @@ class LaporanKehadiranService
             $hari[] = [
                 'tanggal' => $kunci,
                 'hari' => (int) $t->day,
+                // Kepala kolom: tanggal saja, atau tanggal/bulan bila rentang melintasi bulan.
+                'label' => $lintasBulan ? $t->format('j/n') : (string) $t->day,
                 'singkat' => $t->translatedFormat('D'),
                 'akhir_pekan' => in_array((int) $t->dayOfWeek, $akhirPekan, true),
                 'libur' => $libur[$kunci] ?? null,
@@ -316,7 +354,7 @@ class LaporanKehadiranService
                 $total[$kunci] = ($total[$kunci] ?? 0) + 1;
             }
 
-            $sel[$h['hari']] = $info;
+            $sel[$h['tanggal']] = $info;
         }
 
         // Hari kerja efektif = hari yang seharusnya terisi (hadir, cuti, tidak hadir, belum tercatat).
@@ -352,7 +390,7 @@ class LaporanKehadiranService
             $angka = ['hadir' => 0, 'wfh' => 0, 'setengah' => 0, 'cuti' => 0, 'absen' => 0, 'belum' => 0, 'terlambat' => 0];
 
             foreach ($baris as $b) {
-                $sel = $b['sel'][$h['hari']] ?? null;
+                $sel = $b['sel'][$h['tanggal']] ?? null;
 
                 if (! $sel || ! $sel['status']) {
                     continue;
@@ -372,6 +410,7 @@ class LaporanKehadiranService
             $harian[] = [
                 'tanggal' => $h['tanggal'],
                 'hari' => $h['hari'],
+                'label' => $h['label'] ?? (string) $h['hari'],
                 'singkat' => $h['singkat'],
                 'akhir_pekan' => $h['akhir_pekan'],
                 'libur' => $h['libur'],

@@ -14,7 +14,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
- * Berkas Excel laporan kehadiran bulanan: lembar Matriks, Ringkasan, dan Rincian.
+ * Berkas Excel laporan kehadiran (sebulan penuh atau rentang tanggal): lembar Matriks, Ringkasan, dan Rincian.
  */
 class LaporanKehadiranExcel
 {
@@ -56,6 +56,11 @@ class LaporanKehadiranExcel
             $akhiran .= $laporan['filter']['sumber'] === 'mesin' ? '-Mesin' : '-SelainMesin';
         }
 
+        // Rentang bebas (bukan sebulan penuh) memakai tanggal awal dan akhir pada nama berkas.
+        if (! ($laporan['sebulan_penuh'] ?? true)) {
+            return sprintf('Laporan-Kehadiran-%s_sd_%s-%s.xlsx', $laporan['awal'], $laporan['akhir'], $akhiran);
+        }
+
         return sprintf('Laporan-Kehadiran-%04d-%02d-%s.xlsx', $laporan['tahun'], $laporan['bulan'], $akhiran);
     }
 
@@ -75,7 +80,7 @@ class LaporanKehadiranExcel
         $kolomTerakhir = $kolomAkhirTanggal + count($kolomTotal);
         $hurufTerakhir = Coordinate::stringFromColumnIndex($kolomTerakhir);
 
-        $this->judul($lembar, $laporan, $hurufTerakhir, 'Laporan Kehadiran Bulanan');
+        $this->judul($lembar, $laporan, $hurufTerakhir, ($laporan['sebulan_penuh'] ?? true) ? 'Laporan Kehadiran Bulanan' : 'Laporan Kehadiran');
 
         // Baris 4-5: kepala tabel (dua baris: tanggal dan nama hari).
         $kepala = ['No', 'ID', 'Nama Karyawan', 'Departemen'];
@@ -88,9 +93,15 @@ class LaporanKehadiranExcel
 
         foreach ($hari as $i => $h) {
             $huruf = Coordinate::stringFromColumnIndex($kolomAwalTanggal + $i);
-            $lembar->setCellValue("{$huruf}4", $h['hari']);
+            // Rentang lintas bulan: kepala kolom "tanggal/bulan" (teks, agar tidak dibaca sebagai tanggal/pecahan).
+            if ($laporan['lintas_bulan'] ?? false) {
+                $lembar->setCellValueExplicit("{$huruf}4", $h['label'] ?? (string) $h['hari'], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            } else {
+                $lembar->setCellValue("{$huruf}4", $h['hari']);
+            }
+
             $lembar->setCellValue("{$huruf}5", $h['singkat']);
-            $lembar->getColumnDimension($huruf)->setWidth(4.2);
+            $lembar->getColumnDimension($huruf)->setWidth(($laporan['lintas_bulan'] ?? false) ? 5.6 : 4.2);
 
             if ($h['akhir_pekan'] || $h['libur']) {
                 $lembar->getStyle("{$huruf}4:{$huruf}5")->getFont()->getColor()->setRGB($h['libur'] ? 'D93025' : '9AA0A6');
@@ -124,7 +135,7 @@ class LaporanKehadiranExcel
             $lembar->setCellValue("D{$baris}", $b['departemen'] ?? '');
 
             foreach ($hari as $i => $h) {
-                $sel = $b['sel'][$h['hari']];
+                $sel = $b['sel'][$h['tanggal']];
                 $huruf = Coordinate::stringFromColumnIndex($kolomAwalTanggal + $i);
                 $alamat = "{$huruf}{$baris}";
 
@@ -348,7 +359,7 @@ class LaporanKehadiranExcel
 
         foreach ($laporan['baris'] as $b) {
             foreach ($laporan['hari'] as $h) {
-                $sel = $b['sel'][$h['hari']];
+                $sel = $b['sel'][$h['tanggal']];
 
                 // Hanya hari yang bermakna: ada catatan, hari libur, atau hari kerja tanpa catatan.
                 if (! $sel['status'] || in_array($sel['status'], ['Weekend', 'Inactive'], true)) {

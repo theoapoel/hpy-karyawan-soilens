@@ -9,7 +9,9 @@
     $rekap = $laporan['rekap'] ?? null;
     $hari = $laporan['hari'] ?? [];
     $pembanding = $laporan ? $this->pembanding : null;
-    $namaBulan = Carbon::create($tahun, $bulan, 1)->translatedFormat('F Y');
+    $namaBulan = $this->labelPeriode(); // "Agustus 2026" atau rentang tanggal, mis. "26 Jul – 25 Agu 2026"
+    $sebulanPenuh = $this->sebulanPenuh();
+    $lintasBulan = $laporan['lintas_bulan'] ?? false;
     $jumlahBaris = $laporan ? count($this->barisTersaring) : 0;
     $barisHalaman = $laporan ? $this->barisHalaman : [];
     $jenisCuti = $laporan['jenis_cuti'] ?? [];
@@ -70,6 +72,19 @@
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M9 6l6 6-6 6"/></svg>
                 </button>
                 <button type="button" wire:click="bulanIni" class="btn-ghost">Bulan ini</button>
+            </div>
+
+            {{-- Rentang tanggal: memilih bulan mengisinya dengan sebulan penuh --}}
+            <div class="flex items-end gap-1.5">
+                <div>
+                    <label class="form-label" for="lk-dari">Dari</label>
+                    <input id="lk-dari" type="date" wire:model.live="dari" class="form-input w-40" min="2000-01-01" max="2100-12-31">
+                </div>
+                <div>
+                    <label class="form-label" for="lk-sampai">Sampai</label>
+                    <input id="lk-sampai" type="date" wire:model.live="sampai" class="form-input w-40" min="2000-01-01" max="2100-12-31"
+                           title="Rentang paling lama {{ $this::maksHariRentang() }} hari">
+                </div>
             </div>
 
             @if ($hr && $daftarDepartemen)
@@ -136,6 +151,18 @@
                 @endif
             </div>
         </div>
+
+        @if (! $sebulanPenuh || $catatanRentang)
+            <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-dim">
+                @if (! $sebulanPenuh)
+                    <span>Rentang tanggal: <strong class="text-bright">{{ $namaBulan }}</strong></span>
+                    <button type="button" wire:click="bulanPenuh" class="link">Tampilkan sebulan penuh</button>
+                @endif
+                @if ($catatanRentang)
+                    <span class="text-warning-ink" role="status">{{ $catatanRentang }}</span>
+                @endif
+            </div>
+        @endif
 
         @if ($hr && ($cari !== '' || $employee !== '' || $department !== '' || $urut !== 'nama'))
             <div class="mt-3 flex items-center gap-3 text-xs text-dim">
@@ -252,8 +279,8 @@
                                     <th class="kolom-nama sudut" rowspan="2" scope="col">Karyawan</th>
                                     @foreach ($hari as $h)
                                         <th scope="col" class="hari {{ $h['akhir_pekan'] ? 'akhir-pekan' : '' }} {{ $h['libur'] ? 'libur' : '' }} {{ $h['hari_ini'] ? 'hari-ini' : '' }}"
-                                            @if ($h['libur']) title="{{ $h['libur'] }}" @endif>
-                                            {{ $h['hari'] }}
+                                            title="{{ Carbon::parse($h['tanggal'])->translatedFormat('l, d F Y') }}{{ $h['libur'] ? ' — '.$h['libur'] : '' }}">
+                                            {{ $h['label'] ?? $h['hari'] }}
                                         </th>
                                     @endforeach
                                     <th class="total" rowspan="2" scope="col" title="Hadir (termasuk WFH dan setengah hari)">Hadir</th>
@@ -284,7 +311,7 @@
                                         </th>
                                         @foreach ($hari as $h)
                                             @php
-                                                $sel = $b['sel'][$h['hari']];
+                                                $sel = $b['sel'][$h['tanggal']];
                                                 $info = [
                                                     'nama' => $b['nama'],
                                                     'tanggal' => Carbon::parse($h['tanggal'])->translatedFormat('l, d F Y'),
@@ -503,10 +530,10 @@
                             </thead>
                             <tbody class="divide-y divide-edge">
                                 @foreach ($hari as $h)
-                                    @php $sel = $r['sel'][$h['hari']]; $kunci = Laporan::STATUS[$sel['status']]['kunci'] ?? null; @endphp
+                                    @php $sel = $r['sel'][$h['tanggal']]; $kunci = Laporan::STATUS[$sel['status']]['kunci'] ?? null; @endphp
                                     <tr class="{{ in_array($kunci, ['akhir_pekan', 'libur', 'nonaktif'], true) || ! $sel['status'] ? 'text-dim' : '' }} {{ $h['hari_ini'] ? 'bg-primary/5' : '' }}">
                                         <td class="whitespace-nowrap px-5 py-2 {{ $h['akhir_pekan'] ? 'text-dim' : 'text-body' }}">
-                                            <span class="num">{{ str_pad($h['hari'], 2, '0', STR_PAD_LEFT) }}</span> <span class="text-xs">{{ $h['singkat'] }}</span>
+                                            <span class="num">{{ Carbon::parse($h['tanggal'])->format($lintasBulan ? 'd/m' : 'd') }}</span> <span class="text-xs">{{ $h['singkat'] }}</span>
                                         </td>
                                         <td class="px-3 py-2">
                                             @if ($sel['status'] && ! in_array($kunci, ['akhir_pekan', 'nonaktif'], true))

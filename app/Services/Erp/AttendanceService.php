@@ -61,6 +61,32 @@ class AttendanceService
         return $this->erp()->getResource('Attendance', $filter, self::FIELD, $batas, 0, 'attendance_date asc');
     }
 
+    /**
+     * Seluruh kehadiran pada rentang tanggal untuk kalender, dibaca halaman demi
+     * halaman agar rentang panjang / banyak karyawan tidak terpotong.
+     */
+    public function periode(Carbon $dari, Carbon $sampai, ?string $employeeId = null): array
+    {
+        $filter = [['attendance_date', 'between', [$dari->toDateString(), $sampai->toDateString()]]];
+
+        if ($employeeId) {
+            $filter[] = ['employee', '=', $employeeId];
+        }
+
+        $hasil = [];
+        $mulai = 0;
+        $ukuran = 500;
+
+        do {
+            $halaman = $this->erp()->getResource('Attendance', $filter, self::FIELD, $ukuran, $mulai, 'attendance_date asc, name asc');
+            $hasil = array_merge($hasil, $halaman);
+            $mulai += $ukuran;
+        } while (count($halaman) === $ukuran && $mulai < 20000);
+
+        // Khusus gacima: jam masuk/pulang dilengkapi dari Employee Checkin (no-op di server lain).
+        return app(JamAbsensiService::class)->lengkapi($hasil);
+    }
+
     /** Jumlah kehadiran per status pada satu tanggal. */
     public function ringkasanHarian(Carbon $tanggal): array
     {

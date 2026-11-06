@@ -85,6 +85,19 @@ class HolidayService
             ->all();
     }
 
+    /** Peta hari libur (dikunci tanggal) pada rentang tanggal, boleh melintasi tahun. */
+    public function petaRentang(Carbon $dari, Carbon $sampai): array
+    {
+        $awal = $dari->toDateString();
+        $akhir = $sampai->toDateString();
+
+        return collect(range((int) $dari->year, (int) $sampai->year))
+            ->flatMap(fn ($tahun) => $this->tahunan($tahun))
+            ->filter(fn ($h) => $h['tanggal'] >= $awal && $h['tanggal'] <= $akhir)
+            ->keyBy('tanggal')
+            ->all();
+    }
+
     /** Hari libur berikutnya dari hari ini. */
     public function berikutnya(): ?array
     {
