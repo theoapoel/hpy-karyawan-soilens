@@ -1,0 +1,11 @@
+{
+    "doctype": "Custom Field",
+    "dt": "Employee Checkin",
+    "fieldname": "abs_code",
+    "label": "Kode Absensi",
+    "fieldtype": "Link",
+    "options": "Absensi",
+    "insert_after": "attendance",
+    "read_only": 1,
+    "description": "Dokumen Absensi asal catatan ini"
+}

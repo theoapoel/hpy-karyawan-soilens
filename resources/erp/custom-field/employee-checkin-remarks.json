@@ -1,0 +1,9 @@
+{
+    "doctype": "Custom Field",
+    "dt": "Employee Checkin",
+    "fieldname": "remarks",
+    "label": "Keterangan",
+    "fieldtype": "Small Text",
+    "insert_after": "device_id",
+    "description": "Keterangan absen, mis. asal mesin fingerprint atau jam tap sebenarnya"
+}
