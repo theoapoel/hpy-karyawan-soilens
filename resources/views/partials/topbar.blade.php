@@ -84,6 +84,17 @@
                         </a>
                     @endif
 
+                    @if ($user->isAdministrator())
+                        <a href="{{ route('pengaturan.menu') }}" role="menuitem"
+                           class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-body transition-colors hover:bg-hover hover:text-bright">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+                                 stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M16 4v4M8 10v4M14 16v4"></path>
+                            </svg>
+                            Pengaturan Menu
+                        </a>
+                    @endif
+
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit" role="menuitem"

@@ -54,6 +54,12 @@ class User extends Authenticatable
      | Peran
      |-------------------------------------------------------------------- */
 
+    /** Akun super ERP HPY (login "Administrator"); satu-satunya yang boleh mengatur menu portal. */
+    public function isAdministrator(): bool
+    {
+        return strcasecmp((string) $this->email, 'Administrator') === 0;
+    }
+
     public function isHrManager(): bool
     {
         return $this->role === 'hr_manager';

@@ -81,6 +81,9 @@ Route::middleware(['auth', 'erp.session'])->group(function () {
     // Pengaturan payroll (Single doctype Payroll Settings; komponen menolak selain HR Manager)
     Route::view('/payroll/pengaturan', 'hr.payroll.pengaturan')->name('payroll.pengaturan');
 
+    // Pengaturan tampil/sembunyi menu sidebar (komponen menolak selain akun Administrator)
+    Route::view('/pengaturan/menu', 'hr.pengaturan.menu')->name('pengaturan.menu');
+
     // Hari libur
     Route::get('/holiday', [HolidayController::class, 'index'])->name('holiday.index');
 

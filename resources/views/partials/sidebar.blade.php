@@ -1,32 +1,9 @@
 @php
     $pengguna = auth()->user();
 
-    // 'peran' menentukan siapa yang boleh melihat menu; null berarti semua peran.
-    $menu = [
-        ['route' => 'dashboard', 'label' => 'Dashboard', 'peran' => null,
-         'icon' => 'M3 12l9-9 9 9M5 10v10h14V10'],
-        ['route' => 'employees.index', 'label' => 'Karyawan', 'peran' => ['hr_manager', 'hr_user'],
-         'icon' => 'M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87M12 12a4 4 0 100-8 4 4 0 000 8z'],
-        // Sementara disembunyikan dari menu; halaman /checkin tetap bisa diakses langsung.
-        // ['route' => 'checkin.index', 'label' => 'Absensi Saya', 'peran' => null,
-        //  'icon' => 'M12 8v4l3 2M12 21a9 9 0 110-18 9 9 0 010 18z'],
-        ['route' => 'attendance.index', 'label' => 'Kehadiran', 'peran' => null,
-         'icon' => 'M8 3v4M16 3v4M3 9h18M4 5h16v16H4z'],
-        ['route' => 'laporan-kehadiran.index', 'label' => 'Laporan Kehadiran', 'peran' => null,
-         'icon' => 'M4 5h16v14H4zM4 10h16M4 15h16M10 10v9M15 10v9'],
-        ['route' => 'laporan-ulang-tahun.index', 'label' => 'Ulang Tahun', 'peran' => null,
-         'icon' => 'M4 10h16v10H4zM2 10l10-6 10 6M12 4v16M8 14h.01M16 14h.01'],
-        ['route' => 'laporan-kerja-libur.index', 'label' => 'Kerja di Hari Libur', 'peran' => null,
-         'icon' => 'M8 3v4M16 3v4M3 9h18M4 5h16v16H4zM9 14l2 2 4-4'],
-        ['route' => 'import-absensi.index', 'label' => 'Import Absensi', 'peran' => ['hr_manager', 'hr_user'],
-         'icon' => 'M12 16V4m0 0l-4 4m4-4l4 4M4 20h16'],
-        ['route' => 'leave.index', 'label' => 'Cuti', 'peran' => null,
-         'icon' => 'M9 12l2 2 4-4M5 4h14v16H5z'],
-        ['route' => 'leave-allocation.index', 'label' => 'Alokasi Cuti', 'peran' => null,
-         'icon' => 'M4 6h16M4 12h10M4 18h6M17 15l2 2 4-4'],
-        ['route' => 'holiday.index', 'label' => 'Hari Libur', 'peran' => null,
-         'icon' => 'M12 3v18M3 12h18M6 6l12 12M18 6L6 18'],
-    ];
+    // Daftar menu: config/menu.php; tampil/sembunyi diatur Administrator (App\Services\MenuService).
+    $layananMenu = app(\App\Services\MenuService::class);
+    $menu = $layananMenu->utamaUntuk($pengguna);
 
     $aktif = fn (string $route) => request()->routeIs(str_replace('.index', '.*', $route)) || request()->routeIs($route);
 @endphp
@@ -48,9 +25,6 @@
         <p class="px-3 pb-1 text-[10px] font-medium uppercase tracking-[0.16em] text-dim">Menu</p>
 
         @foreach ($menu as $item)
-            @continue (! Route::has($item['route']))
-            @continue ($item['peran'] && $pengguna && ! in_array($pengguna->role, $item['peran'], true))
-
             <a href="{{ route($item['route']) }}"
                class="side-link {{ $aktif($item['route']) ? 'active' : '' }}"
                @if ($aktif($item['route'])) aria-current="page" @endif>
@@ -63,7 +37,7 @@
         @endforeach
 
         {{-- Grup modul ERP (Performance, Recruitment, Lifecycle, Training, Loans) --}}
-        @foreach (\App\Services\Erp\ModulErpService::grupUntuk($pengguna) as $kodeGrup => $grup)
+        @foreach ($layananMenu->grupUntuk($pengguna) as $kodeGrup => $grup)
             @php
                 $aktifGrup = (request()->routeIs('modul.*')
                         && in_array(request()->route('modul'), $grup['modul'], true))
@@ -112,8 +86,23 @@
             </div>
         @endforeach
 
-        @if ($pengguna && $pengguna->punyaDataKaryawan())
+        @if ($pengguna && ($pengguna->punyaDataKaryawan() || $pengguna->isAdministrator()))
             <p class="px-3 pb-1 pt-4 text-[10px] font-medium uppercase tracking-[0.16em] text-dim">Akun</p>
+        @endif
+
+        @if ($pengguna && $pengguna->isAdministrator())
+            <a href="{{ route('pengaturan.menu') }}"
+               class="side-link {{ request()->routeIs('pengaturan.menu') ? 'active' : '' }}"
+               @if (request()->routeIs('pengaturan.menu')) aria-current="page" @endif>
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.75"
+                     stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4M16 4v4M8 10v4M14 16v4"></path>
+                </svg>
+                Pengaturan Menu
+            </a>
+        @endif
+
+        @if ($pengguna && $pengguna->punyaDataKaryawan())
             <a href="{{ route('employees.profil') }}"
                class="side-link {{ request()->routeIs('employees.profil') ? 'active' : '' }}"
                @if (request()->routeIs('employees.profil')) aria-current="page" @endif>

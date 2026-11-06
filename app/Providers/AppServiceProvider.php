@@ -34,6 +34,9 @@ class AppServiceProvider extends ServiceProvider
         // Instance baru tiap resolusi agar sesi antar pengguna tidak tercampur.
         $this->app->bind(ErpClient::class, fn () => new ErpClient(config('erp')));
 
+        // Satu instance per request: pengaturan menu cukup dibaca sekali.
+        $this->app->scoped(\App\Services\MenuService::class);
+
         // Dukungan pemasangan pada sub-direktori (lihat kelas terkait).
         $this->app->singleton(HandleRequests::class, LivewireSubDirektori::class);
     }
@@ -55,6 +58,7 @@ class AppServiceProvider extends ServiceProvider
         Livewire::component('hr.dashboard-grafik', DashboardGrafik::class);
         Livewire::component('hr.dashboard-kehadiran-bulanan', \App\Livewire\HR\DashboardKehadiranBulanan::class);
         Livewire::component('hr.dashboard-belum-absen', \App\Livewire\HR\DashboardBelumAbsen::class);
+        Livewire::component('hr.pengaturan-menu', \App\Livewire\HR\PengaturanMenu::class);
         Livewire::component('hr.employee-table', EmployeeTable::class);
         Livewire::component('hr.employee-form', EmployeeForm::class);
         Livewire::component('hr.checkin-widget', CheckinWidget::class);
