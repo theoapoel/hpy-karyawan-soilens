@@ -40,9 +40,9 @@ class AttendanceReport extends Component
     #[Url(as: 'departemen', except: '')]
     public string $department = '';
 
-    /** '' = semua, 'mesin' = hanya dari mesin fingerprint, 'selain' = selain mesin. */
-    #[Url(as: 'sumber', except: '')]
-    public string $sumber = '';
+    /** 'selain' = HP (bukan dari mesin), 'mesin' = mesin absen. Selalu salah satu dari keduanya. */
+    #[Url(as: 'sumber', except: LaporanKehadiranService::SUMBER_BAWAAN)]
+    public string $sumber = LaporanKehadiranService::SUMBER_BAWAAN;
 
     /** matriks | ringkasan */
     #[Url(as: 'tampilan', except: 'matriks')]
@@ -86,6 +86,10 @@ class AttendanceReport extends Component
 
         if (! in_array($this->urut, self::KOLOM_URUT, true)) {
             $this->urut = 'nama';
+        }
+
+        if (! isset(LaporanKehadiranService::SUMBER[$this->sumber])) {
+            $this->sumber = LaporanKehadiranService::SUMBER_BAWAAN;
         }
 
         if (! auth()->user()->bolehLihatSemua()) {
@@ -218,7 +222,7 @@ class AttendanceReport extends Component
         $this->urut = 'nama';
         $this->arah = 'asc';
 
-        $this->sumber = '';
+        $this->sumber = LaporanKehadiranService::SUMBER_BAWAAN;
 
         if (auth()->user()->bolehLihatSemua()) {
             $this->employee = '';

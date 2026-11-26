@@ -303,7 +303,12 @@ class LaporanKehadiranTest extends TestCase
 
         $this->assertContains('2026-07-26..2026-08-25', $diminta);
         $this->assertContains('2026-06-25..2026-07-25', $diminta);
-        $this->assertSame(['dari' => '2026-07-26', 'sampai' => '2026-08-25'], $komponen->instance()->parameterUnduh());
+        $this->assertSame(['dari' => '2026-07-26', 'sampai' => '2026-08-25', 'sumber' => 'selain'], $komponen->instance()->parameterUnduh());
+
+        // Sumber absensi hanya dua pilihan (HP, Mesin Absen); nilai lain kembali ke HP.
+        $komponen->assertSeeHtml('<option value="selain">HP</option>')
+            ->assertSeeHtml('<option value="mesin">Mesin Absen</option>')
+            ->assertDontSee('Semua sumber');
 
         // Tanggal terbalik ditukar; rentang terlalu panjang dipotong ke batas maksimal.
         $komponen->set('sampai', '2026-07-01')

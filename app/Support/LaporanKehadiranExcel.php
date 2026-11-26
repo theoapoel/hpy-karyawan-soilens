@@ -53,7 +53,7 @@ class LaporanKehadiranExcel
     {
         $akhiran = $laporan['filter']['employee'] ?: ($laporan['filter']['department'] ? preg_replace('/[^A-Za-z0-9]+/', '-', $laporan['filter']['department']) : 'Semua');
         if (! empty($laporan['filter']['sumber'])) {
-            $akhiran .= $laporan['filter']['sumber'] === 'mesin' ? '-Mesin' : '-SelainMesin';
+            $akhiran .= $laporan['filter']['sumber'] === 'mesin' ? '-MesinAbsen' : '-HP';
         }
 
         // Rentang bebas (bukan sebulan penuh) memakai tanggal awal dan akhir pada nama berkas.

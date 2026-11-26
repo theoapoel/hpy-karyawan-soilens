@@ -111,12 +111,17 @@ class LaporanKehadiranService
         return in_array($sumber, ['mesin', 'selain'], true) ? $sumber : null;
     }
 
-    /** Pilihan penyaring sumber untuk tampilan. */
+    /**
+     * Pilihan penyaring sumber untuk tampilan: 'selain' = bukan dari mesin
+     * (absensi lewat HP, termasuk catatan manual), 'mesin' = hasil import mesin absen.
+     */
     public const SUMBER = [
-        '' => 'Semua sumber',
-        'mesin' => 'Mesin fingerprint',
-        'selain' => 'Selain mesin (HP / manual)',
+        'selain' => 'HP',
+        'mesin' => 'Mesin Absen',
     ];
+
+    /** Sumber yang terpilih saat halaman laporan dibuka. */
+    public const SUMBER_BAWAAN = 'selain';
 
     public const SUMBER_MESIN = 'Mesin Fingerprint';
 
