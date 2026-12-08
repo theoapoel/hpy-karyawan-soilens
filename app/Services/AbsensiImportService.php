@@ -108,10 +108,13 @@ class AbsensiImportService
         return ['new' => $baru, 'duplicate' => $duplikat, 'skipped' => $dilewati, 'machine_sn' => $sn];
     }
 
-    /** Nomor seri mesin dari nama file ekspor USB ZKTeco, mis. "CPAK233660226_attlog.dat". */
+    /**
+     * Nomor seri / nomor mesin dari nama file ekspor USB ZKTeco, mis.
+     * "CPAK233660226_attlog.dat" atau "173_attlog.dat" (nomor mesin soilens).
+     */
     public function nomorSeriDariNama(string $nama): ?string
     {
-        return preg_match('/^([A-Za-z0-9]{6,})_attlog/i', basename($nama), $m) ? strtoupper($m[1]) : null;
+        return preg_match('/^([A-Za-z0-9]{3,})_attlog/i', basename($nama), $m) ? strtoupper($m[1]) : null;
     }
 
     /**
@@ -123,26 +126,21 @@ class AbsensiImportService
     public function rekapHarian(int $dedupDetik = 120): array
     {
         $jumlah = 0;
+        $batas = config('erp.batas_lintas_hari');
 
         AttendanceLog::orderBy('machine_userid')->orderBy('check_time')
             ->get()
-            ->groupBy(fn ($log) => $log->machine_userid.'|'.$log->check_time->toDateString())
-            ->each(function ($logs) use ($dedupDetik, &$jumlah) {
-                $bersih = [];
-                foreach ($logs as $log) {
-                    $terakhir = end($bersih);
-                    if (! $terakhir || abs($log->check_time->diffInSeconds($terakhir->check_time)) > $dedupDetik) {
-                        $bersih[] = $log;
-                    }
-                }
-
+            ->groupBy('machine_userid')
+            ->flatMap(fn ($logs) => $this->kelompokkanPerHari($logs, $dedupDetik, $batas))
+            ->each(function (array $hari) use (&$jumlah) {
+                [$tanggal, $bersih] = $hari;
                 $pertama = $bersih[0];
                 $terakhir = end($bersih);
 
                 Attendance::updateOrCreate(
                     [
                         'machine_userid' => $pertama->machine_userid,
-                        'work_date' => $pertama->check_time->toDateString(),
+                        'work_date' => $tanggal,
                     ],
                     [
                         'check_in' => $pertama->check_time,
@@ -154,6 +152,60 @@ class AbsensiImportService
             });
 
         return ['days' => $jumlah];
+    }
+
+    /**
+     * Kelompokkan tap satu karyawan per hari kerja, buang tap ganda (<= $dedupDetik).
+     * Tap sebelum jam $batas (mis. "05:00") ikut hari sebelumnya bila hari itu
+     * baru punya satu tap: itu jam pulang lembur lewat tengah malam. Bila hari
+     * sebelumnya sudah punya jam pulang, tap dini hari dianggap jam masuk hari itu.
+     *
+     * @return array<int, array{0: string, 1: array<int, AttendanceLog>}>
+     */
+    protected function kelompokkanPerHari($logs, int $dedupDetik, ?string $batas): array
+    {
+        $hari = [];
+
+        foreach ($logs->groupBy(fn ($log) => $log->check_time->toDateString()) as $tanggal => $isi) {
+            $bersih = [];
+            foreach ($isi as $log) {
+                $terakhir = end($bersih);
+                if (! $terakhir || abs($log->check_time->diffInSeconds($terakhir->check_time)) > $dedupDetik) {
+                    $bersih[] = $log;
+                }
+            }
+            $hari[$tanggal] = $bersih;
+        }
+
+        if ($batas) {
+            foreach (array_keys($hari) as $tanggal) {
+                $kemarin = Carbon::parse($tanggal)->subDay()->toDateString();
+
+                if (! isset($hari[$kemarin], $hari[$tanggal]) || count($hari[$kemarin]) !== 1) {
+                    continue;
+                }
+
+                $dini = array_values(array_filter($hari[$tanggal], fn ($l) => $l->check_time->format('H:i') < $batas));
+
+                if (! $dini) {
+                    continue;
+                }
+
+                $hari[$kemarin] = array_merge($hari[$kemarin], $dini);
+                $hari[$tanggal] = array_values(array_filter($hari[$tanggal], fn ($l) => $l->check_time->format('H:i') >= $batas));
+
+                if (! $hari[$tanggal]) {
+                    unset($hari[$tanggal]);
+                }
+            }
+        }
+
+        $hasil = [];
+        foreach ($hari as $tanggal => $bersih) {
+            $hasil[] = [(string) $tanggal, $bersih];
+        }
+
+        return $hasil;
     }
 
     /**

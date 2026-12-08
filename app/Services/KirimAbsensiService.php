@@ -43,6 +43,10 @@ class KirimAbsensiService
      */
     public function kirim(?Carbon $dari = null, ?Carbon $sampai = null, ?callable $progres = null): array
     {
+        if (config('erp.rantai_absensi') === 'server') {
+            return $this->kirimLewatAbsensi($dari, $sampai, $progres);
+        }
+
         $klien = $this->auth->klien();
         $peta = FingerprintEmployee::whereNotNull('erp_employee')->get()->keyBy('machine_userid');
 
@@ -193,6 +197,362 @@ class KirimAbsensiService
         }
 
         return $hasil;
+    }
+
+    /**
+     * Rantai lewat ERP: portal hanya memasukkan Absensi (tersubmit, sumber Mesin
+     * Fingerprint); Server Script SERVER_SCRIPT di ERP yang membuat Employee
+     * Checkin dan Attendance dengan jam time_server. Dikirim per kelompok lewat
+     * frappe.client.insert_many; bila satu kelompok ditolak, isinya dikirim
+     * ulang satu per satu agar hanya hari yang bermasalah yang gagal.
+     *
+     * Absensi yang sudah ada pada jam yang sama tidak dibuat ulang, jadi perintah
+     * aman diulang bila terputus di tengah jalan.
+     */
+    public function kirimLewatAbsensi(?Carbon $dari = null, ?Carbon $sampai = null, ?callable $progres = null, int $rekapPerKelompok = 10): array
+    {
+        $klien = $this->auth->klien();
+        $peta = FingerprintEmployee::whereNotNull('erp_employee')->get()->keyBy('machine_userid');
+
+        $rekap = Attendance::belumDikirim()
+            ->whereIn('machine_userid', $peta->keys())
+            ->when($dari, fn ($q) => $q->where('work_date', '>=', $dari->toDateString()))
+            ->when($sampai, fn ($q) => $q->where('work_date', '<=', $sampai->toDateString()))
+            ->orderBy('work_date')->orderBy('machine_userid')
+            ->get();
+
+        $hasil = ['dikirim' => 0, 'sudah_ada' => 0, 'dilewati' => 0, 'absensi' => 0, 'checkin' => 0, 'gagal' => []];
+
+        if ($rekap->isEmpty()) {
+            return $hasil;
+        }
+
+        $employeeIds = $peta->pluck('erp_employee')->values()->all();
+        $employeeInfo = $this->denganCobaUlang(fn () => collect($klien->getResource('Employee', [['name', 'in', $employeeIds]], ['name', 'company', 'user_id'], 0))->keyBy('name'));
+        $selfie = $this->denganCobaUlang(fn () => $this->selfiePlaceholder($klien));
+        $ke = 0;
+
+        foreach ($rekap->groupBy(fn ($r) => $r->work_date->format('Y-m')) as $bulan => $isiBulan) {
+            // Absensi yang sudah ada di bulan ini (+1 hari untuk jam pulang lewat tengah malam).
+            $awal = Carbon::parse($bulan.'-01');
+            $absensiAda = $this->denganCobaUlang(fn () => $this->absensiPadaRentang($klien, $employeeIds, $awal, $awal->copy()->endOfMonth()->addDay()));
+
+            foreach ($isiBulan->chunk($rekapPerKelompok) as $kelompok) {
+                $sebelum = $hasil;
+
+                // Bila koneksi putus, kelompok diulang dari awal setelah membaca ulang
+                // Absensi di ERP, sehingga yang sempat masuk tidak dibuat dua kali.
+                $this->denganCobaUlang(
+                    // Bukan arrow fn: $absensiAda dan $hasil harus berupa referensi, bukan salinan.
+                    function (bool $ulang) use ($klien, $kelompok, $peta, $employeeInfo, $selfie, &$absensiAda, &$hasil) {
+                        $this->prosesKelompok($klien, $kelompok, $peta, $employeeInfo, $selfie, $absensiAda, $hasil, $ulang);
+                    },
+                    function () use (&$hasil, $sebelum) {
+                        $hasil = $sebelum;
+                    },
+                );
+
+                $ke += $kelompok->count();
+                if ($progres) {
+                    $progres(min($ke, $rekap->count()), $rekap->count());
+                }
+            }
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Jalankan $kerja; bila gagal karena koneksi ke ERP (putus/timeout), tunggu
+     * lalu ulangi (maks. 30 kali, jeda 20 detik bertambah hingga 5 menit).
+     * $kerja menerima true pada percobaan ulang. Kesalahan lain langsung diteruskan.
+     */
+    protected function denganCobaUlang(callable $kerja, ?callable $sebelumUlang = null): mixed
+    {
+        for ($coba = 1; ; $coba++) {
+            try {
+                return $kerja($coba > 1);
+            } catch (\Throwable $e) {
+                if (! $this->gangguanKoneksi($e) || $coba >= 30) {
+                    throw $e;
+                }
+
+                \Illuminate\Support\Facades\Log::warning("Kirim absensi: koneksi ERP terganggu (percobaan {$coba}), diulang. ".$e->getMessage());
+                sleep(min(20 * $coba, 300));
+
+                if ($sebelumUlang) {
+                    $sebelumUlang();
+                }
+            }
+        }
+    }
+
+    /** Kesalahan jaringan (putus, timeout), bukan penolakan data oleh ERP. */
+    protected function gangguanKoneksi(\Throwable $e): bool
+    {
+        for ($x = $e; $x; $x = $x->getPrevious()) {
+            if ($x instanceof \GuzzleHttp\Exception\TransferException) {
+                return true;
+            }
+
+            // Server sibuk / gateway timeout: permintaan bisa saja masih diproses.
+            if ($x instanceof \App\Exceptions\ErpException && in_array($x->status, [429, 502, 503, 504], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Kirim satu kelompok rekap sebagai Absensi lalu catat nama dokumen ERP di lokal. */
+    protected function prosesKelompok(ErpClient $klien, Collection $kelompok, Collection $peta, Collection $employeeInfo, string $selfie, Collection &$absensiAda, array &$hasil, bool $ulang): void
+    {
+        $waktuKelompok = $kelompok->flatMap(fn ($r) => array_filter([$r->check_in, $r->check_out]));
+        $empKelompok = $kelompok->map(fn ($r) => $peta[$r->machine_userid]->erp_employee)->unique()->values()->all();
+
+        if ($ulang && $waktuKelompok->isNotEmpty()) {
+            $absensiAda = $absensiAda->merge($this->absensiPadaRentang($klien, $empKelompok, $waktuKelompok->min(), $waktuKelompok->max(), true));
+        }
+
+        $docs = [];
+
+        foreach ($kelompok as $r) {
+            if (! $r->check_in) {
+                $hasil['dilewati']++;
+
+                continue;
+            }
+
+            $fp = $peta[$r->machine_userid];
+            $info = $employeeInfo[$fp->erp_employee] ?? null;
+
+            if (! $info) {
+                $hasil['gagal'][] = ['pin' => $r->machine_userid, 'tanggal' => $r->work_date->toDateString(), 'pesan' => "Employee {$fp->erp_employee} tidak ditemukan di ERP."];
+
+                continue;
+            }
+
+            foreach (['IN' => $r->check_in, 'OUT' => $r->check_out] as $jenis => $waktu) {
+                if ($waktu && ! isset($absensiAda[$fp->erp_employee.'|'.$waktu->format('Y-m-d H:i:s')])) {
+                    $docs[$r->id][] = $this->susunAbsensi($fp, $info, $waktu, $jenis, $selfie);
+                }
+            }
+        }
+
+        $this->masukkanAbsensi($klien, $docs, $kelompok, $hasil);
+
+        if ($waktuKelompok->isEmpty()) {
+            return;
+        }
+
+        // Baca balik nama Absensi, Checkin, dan Attendance yang dibuat ERP lalu catat di lokal.
+        $absensiAda = $absensiAda->merge($this->absensiPadaRentang($klien, $empKelompok, $waktuKelompok->min(), $waktuKelompok->max(), true));
+
+        $namaAbsensi = $kelompok->flatMap(function ($r) use ($peta, $absensiAda) {
+            $emp = $peta[$r->machine_userid]->erp_employee;
+
+            return array_filter([
+                $r->check_in ? ($absensiAda[$emp.'|'.$r->check_in->format('Y-m-d H:i:s')]['name'] ?? null) : null,
+                $r->check_out ? ($absensiAda[$emp.'|'.$r->check_out->format('Y-m-d H:i:s')]['name'] ?? null) : null,
+            ]);
+        })->values()->all();
+
+        $checkin = $namaAbsensi
+            ? collect($klien->getResource('Employee Checkin', [['abs_code', 'in', $namaAbsensi]], ['name', 'abs_code', 'attendance'], 0))->keyBy('abs_code')
+            : collect();
+
+        foreach ($kelompok as $r) {
+            if (! $r->check_in) {
+                continue;
+            }
+
+            $emp = $peta[$r->machine_userid]->erp_employee;
+            $absIn = $absensiAda[$emp.'|'.$r->check_in->format('Y-m-d H:i:s')]['name'] ?? null;
+            $absOut = $r->check_out ? ($absensiAda[$emp.'|'.$r->check_out->format('Y-m-d H:i:s')]['name'] ?? null) : null;
+
+            if (! $absIn || ($r->check_out && ! $absOut)) {
+                continue; // gagal, sudah dicatat di $hasil['gagal']
+            }
+
+            $ciIn = $checkin[$absIn] ?? null;
+            $ciOut = $absOut ? ($checkin[$absOut] ?? null) : null;
+
+            if (! $ciIn || ($absOut && ! $ciOut)) {
+                $hasil['gagal'][] = ['pin' => $r->machine_userid, 'tanggal' => $r->work_date->toDateString(), 'pesan' => "Absensi {$absIn} masuk, tetapi Employee Checkin tidak dibuat ERP (periksa Server Script \"".self::SERVER_SCRIPT.'").'];
+
+                continue;
+            }
+
+            $r->forceFill([
+                'erp_absensi_in' => $absIn,
+                'erp_absensi_out' => $absOut,
+                'erp_checkin_in' => $ciIn['name'],
+                'erp_checkin_out' => $ciOut['name'] ?? null,
+                'erp_attendance' => $ciIn['attendance'],
+                'erp_dikirim_pada' => now(),
+            ])->save();
+
+            $hasil['dikirim']++;
+        }
+    }
+
+    /** Server Script ERP yang membuat Employee Checkin + Attendance dari Absensi mesin. */
+    public const SERVER_SCRIPT = 'Absensi Mesin - Checkin dan Attendance';
+
+    /**
+     * Pastikan Server Script SERVER_SCRIPT ada dan isinya sama dengan
+     * resources/erp/server-script/absensi-mesin-rantai.py. Mengembalikan
+     * 'dibuat', 'diperbarui', atau 'sama'.
+     */
+    public function pastikanServerScript(): string
+    {
+        $isi = str_replace("\r\n", "\n", (string) file_get_contents(resource_path('erp/server-script/absensi-mesin-rantai.py')));
+
+        $status = $this->pasangServerScript(self::SERVER_SCRIPT, $isi, [
+            'script_type' => 'DocType Event',
+            'reference_doctype' => 'Absensi',
+            'doctype_event' => 'After Submit',
+        ]);
+
+        // Versi API dari logika yang sama: jalankan ulang rantai untuk Absensi mesin
+        // yang sudah tersubmit (Absensi tidak bisa di-cancel di soilens).
+        $this->pasangServerScript(self::SERVER_SCRIPT_ULANG, self::KEPALA_ULANG.$isi, [
+            'script_type' => 'API',
+            'api_method' => self::METODE_ULANG,
+        ]);
+
+        return $status;
+    }
+
+    /** Server Script API yang menjalankan ulang rantai untuk satu Absensi tersubmit. */
+    public const SERVER_SCRIPT_ULANG = 'Absensi Mesin - Ulangi Rantai';
+
+    public const METODE_ULANG = 'absensi_mesin_ulangi';
+
+    private const KEPALA_ULANG = <<<'PY'
+# API: jalankan ulang rantai Absensi Mesin untuk Absensi yang sudah tersubmit
+# (dipanggil portal untuk perbaikan). Logika di bawah sama dengan Server Script
+# "Absensi Mesin - Checkin dan Attendance".
+doc = frappe.get_doc("Absensi", frappe.form_dict.get("name"))
+if doc.docstatus != 1:
+    frappe.throw("Absensi " + doc.name + " belum tersubmit")
+frappe.response["message"] = doc.name
+
+
+PY;
+
+    protected function pasangServerScript(string $nama, string $isi, array $jenis): string
+    {
+        $klien = $this->auth->klien();
+        $ada = $klien->getResource('Server Script', [['name', '=', $nama]], ['name', 'script', 'disabled'], 1);
+        $data = $jenis + ['script' => $isi, 'disabled' => 0];
+
+        if (! $ada) {
+            $klien->createDocument('Server Script', ['name' => $nama, '__newname' => $nama] + $data);
+
+            return 'dibuat';
+        }
+
+        if (trim($ada[0]['script']) === trim($isi) && ! $ada[0]['disabled']) {
+            return 'sama';
+        }
+
+        $klien->updateDocument('Server Script', $nama, $data);
+
+        return 'diperbarui';
+    }
+
+    /** Absensi di ERP pada rentang waktu, dikunci "employee|time_server". */
+    protected function absensiPadaRentang(ErpClient $klien, array $employeeIds, Carbon $awal, Carbon $akhir, bool $persisJam = false): Collection
+    {
+        return collect($klien->getResource('Absensi', [
+            ['employee', 'in', $employeeIds],
+            ['time_server', '>=', $persisJam ? $awal->format('Y-m-d H:i:s') : $awal->toDateString().' 00:00:00'],
+            ['time_server', '<=', $persisJam ? $akhir->format('Y-m-d H:i:s') : $akhir->toDateString().' 23:59:59'],
+            ['docstatus', '=', 1],
+        ], ['name', 'employee', 'time_server'], 0))->keyBy(fn ($c) => $c['employee'].'|'.substr($c['time_server'], 0, 19));
+    }
+
+    /**
+     * Kirim Absensi satu kelompok sekaligus; bila ditolak, ulangi per hari
+     * (IN lalu OUT) dan catat hari yang gagal.
+     *
+     * @param  array<int, array<int, array<string, mixed>>>  $docs  id rekap => dokumen Absensi
+     */
+    protected function masukkanAbsensi(ErpClient $klien, array $docs, Collection $kelompok, array &$hasil): void
+    {
+        $semua = array_merge(...array_values($docs ?: [[]]));
+
+        if (! $semua) {
+            return;
+        }
+
+        try {
+            $klien->callMethod('frappe.client.insert_many', ['docs' => $semua], 'POST');
+            $hasil['absensi'] += count($semua);
+            $hasil['checkin'] += count($semua);
+
+            return;
+        } catch (\Throwable $e) {
+            // Koneksi putus/timeout: server mungkin masih memproses, jadi jangan kirim
+            // satu per satu sekarang; biarkan kelompok diulang setelah jeda.
+            if ($this->gangguanKoneksi($e)) {
+                throw $e;
+            }
+            // ERP menolak isi kelompok: lanjut satu per satu di bawah
+        }
+
+        // Bila permintaan tadi sebenarnya sudah diproses ERP (mis. putus karena timeout),
+        // Absensi yang sudah masuk tidak boleh dibuat lagi.
+        $waktu = collect($semua)->pluck('time_server')->sort()->values();
+        $sudahMasuk = $this->absensiPadaRentang(
+            $klien,
+            collect($semua)->pluck('employee')->unique()->values()->all(),
+            Carbon::parse($waktu->first()),
+            Carbon::parse($waktu->last()),
+            true,
+        );
+
+        foreach ($kelompok as $r) {
+            foreach ($docs[$r->id] ?? [] as $doc) {
+                if (isset($sudahMasuk[$doc['employee'].'|'.$doc['time_server']])) {
+                    continue;
+                }
+
+                try {
+                    $klien->createDocument('Absensi', $doc);
+                    $hasil['absensi']++;
+                    $hasil['checkin']++;
+                } catch (\Throwable $e) {
+                    if ($this->gangguanKoneksi($e)) {
+                        throw $e;
+                    }
+
+                    $hasil['gagal'][] = ['pin' => $r->machine_userid, 'tanggal' => $r->work_date->toDateString(), 'pesan' => "Absensi {$doc['type']} {$doc['time_server']}: ".$e->getMessage()];
+
+                    break; // OUT tanpa IN tidak dikirim
+                }
+            }
+        }
+    }
+
+    /** Isi dokumen Absensi untuk satu tap mesin. */
+    protected function susunAbsensi(FingerprintEmployee $fp, array $info, Carbon $waktu, string $jenis, string $selfie): array
+    {
+        return [
+            'doctype' => 'Absensi',
+            'user' => $info['user_id'] ?: 'Administrator',
+            'type' => $jenis,
+            'employee' => $fp->erp_employee,
+            'nama' => $fp->erp_employee_name,
+            'time_server' => $waktu->format('Y-m-d H:i:s'),
+            'time_zone' => self::TIME_ZONE,
+            'selfie' => $selfie,
+            'lokasi_absen' => $this->lokasiMesin($fp),
+            'remarks' => $this->keterangan($fp),
+            self::FIELD_SUMBER => self::SUMBER_MESIN,
+            'docstatus' => 1,
+        ];
     }
 
     /** Buat dokumen Absensi tersubmit bila belum ada pada jam itu; kembalikan namanya. */

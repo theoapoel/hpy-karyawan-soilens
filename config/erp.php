@@ -35,6 +35,21 @@ return [
     ),
     'batas_terlambat' => env('ERP_BATAS_TERLAMBAT', '08:00:00'),
 
+    /*
+    | Rantai kirim data mesin absen ke ERP.
+    | 'server' = portal hanya memasukkan Absensi; Server Script ERP "Absensi Mesin -
+    |            Checkin dan Attendance" (resources/erp/server-script) membuat
+    |            Employee Checkin + Attendance dengan jam tap. Dipakai soilens.
+    | 'portal' = portal membuat ketiga dokumen sendiri (cara lama).
+    */
+    'rantai_absensi' => env('ERP_RANTAI_ABSENSI', 'server'),
+
+    /*
+    | Tap sebelum jam ini dihitung sebagai jam pulang hari sebelumnya bila hari
+    | sebelumnya baru punya satu tap (lembur lewat tengah malam). null = nonaktif.
+    */
+    'batas_lintas_hari' => env('ERP_BATAS_LINTAS_HARI', '05:00'),
+
     'verify_ssl' => filter_var(env('ERP_VERIFY_SSL', true), FILTER_VALIDATE_BOOL),
 
     /*

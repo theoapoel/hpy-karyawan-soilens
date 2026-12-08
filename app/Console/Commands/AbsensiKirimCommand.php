@@ -38,6 +38,11 @@ class AbsensiKirimCommand extends Command
             $this->info("Custom field \"Sumber Absensi\" dibuat pada {$dt}.");
         }
 
+        if (config('erp.rantai_absensi') === 'server' && ! $this->option('tarik') && ! $this->option('tandai')) {
+            $status = $kirim->pastikanServerScript();
+            $this->line('Server Script "'.KirimAbsensiService::SERVER_SCRIPT."\": {$status}.");
+        }
+
         if ($this->option('tandai')) {
             $hasil = $kirim->tandaiSumber($progres);
             $bar?->finish();
